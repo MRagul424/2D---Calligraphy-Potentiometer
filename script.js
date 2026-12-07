@@ -1,0 +1,1308 @@
+
+/* =====================================================
+   G0806 - CALLIGRAPHY POTENTIOMETER
+   COMMIT 04 - CANVAS GAME ENGINE
+===================================================== */
+
+"use strict";
+
+/* =====================================================
+   1. DOM ELEMENTS
+===================================================== */
+
+const $ = id => document.getElementById(id);
+
+const canvas = $("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const W = 1000;
+const H = 600;
+
+const UI = {
+    level: $("levelDisplay"),
+    score: $("scoreDisplay"),
+    time: $("timeDisplay"),
+    accuracy: $("accuracyDisplay"),
+
+    mission: $("missionText"),
+    connection: $("connectionStatus"),
+    motorA: $("motorAStatus"),
+    motorB: $("motorBStatus"),
+
+    precision: $("precisionMeter"),
+    precisionValue: $("precisionValue"),
+
+    voltageA: $("voltageA"),
+    voltageB: $("voltageB"),
+
+    progress: $("progressBar"),
+    progressText: $("progressText"),
+
+    instruction: $("instructionText"),
+    gameState: $("gameState"),
+
+    startOverlay: $("startOverlay"),
+    resultOverlay: $("resultOverlay"),
+
+    startButton: $("startButton"),
+    pauseButton: $("pauseButton"),
+    restartButton: $("restartButton"),
+    soundButton: $("soundButton"),
+    hintButton: $("hintButton"),
+
+    levelOne: $("levelOne"),
+    levelTwo: $("levelTwo"),
+
+    nextButton: $("nextButton")
+};
+
+
+/* =====================================================
+   2. GAME CONFIGURATION
+===================================================== */
+
+const CONFIG = {
+    width: W,
+    height: H,
+
+    background: "#171d24",
+    parchment: "#e9d7b1",
+    parchmentDark: "#b99866",
+
+    ink: "#34251d",
+    gold: "#c69a50",
+    goldLight: "#f0d49b",
+
+    green: "#4caa75",
+    red: "#b94c4c",
+
+    animationSpeed: 1
+};
+
+
+/* =====================================================
+   3. GAME STATE
+===================================================== */
+
+const game = {
+    running: false,
+    paused: false,
+
+    level: 1,
+    score: 0,
+
+    time: 0,
+    accuracy: 100,
+
+    progress: 0,
+
+    voltageA: 0,
+    voltageB: 0,
+
+    targetVoltage: 5,
+
+    wiperPosition: 0.5,
+
+    sound: true,
+
+    animationTime: 0,
+
+    frame: 0,
+
+    lastFrame: 0
+};
+
+
+/* =====================================================
+   4. CANVAS INITIALIZATION
+===================================================== */
+
+function initializeCanvas() {
+
+    canvas.width = W;
+    canvas.height = H;
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    resizeCanvas();
+
+}
+
+function resizeCanvas() {
+
+    const ratio = W / H;
+
+    canvas.style.aspectRatio = `${W} / ${H}`;
+
+}
+
+
+/* =====================================================
+   5. DRAWING UTILITIES
+===================================================== */
+
+function roundedRect(x, y, width, height, radius, fill, stroke) {
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        x,
+        y,
+        width,
+        height,
+        radius
+    );
+
+    if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+    }
+
+    if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+    }
+
+}
+
+function drawText(
+    text,
+    x,
+    y,
+    size = 16,
+    color = CONFIG.ink,
+    align = "center",
+    font = "Rajdhani"
+) {
+
+    ctx.fillStyle = color;
+    ctx.font = `600 ${size}px ${font}`;
+    ctx.textAlign = align;
+    ctx.textBaseline = "middle";
+
+    ctx.fillText(text, x, y);
+
+}
+
+function drawLine(x1, y1, x2, y2, color, width = 2) {
+
+    ctx.beginPath();
+
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+
+    ctx.stroke();
+
+}
+
+function drawCircle(x, y, radius, color, stroke) {
+
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+}
+
+
+/* =====================================================
+   6. BACKGROUND
+===================================================== */
+
+function drawBackground() {
+
+    const gradient = ctx.createLinearGradient(
+        0, 0, 0, H
+    );
+
+    gradient.addColorStop(0, "#252b32");
+    gradient.addColorStop(1, "#10151b");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+
+    // Background grid
+
+    ctx.save();
+
+    ctx.strokeStyle = "rgba(218,190,139,0.045)";
+    ctx.lineWidth = 1;
+
+    for (let x = 0; x < W; x += 40) {
+        drawLine(x, 0, x, H, "rgba(218,190,139,0.045)");
+    }
+
+    for (let y = 0; y < H; y += 40) {
+        drawLine(0, y, W, y, "rgba(218,190,139,0.045)");
+    }
+
+    ctx.restore();
+
+    // Decorative border
+
+    roundedRect(
+        14, 14,
+        W - 28,
+        H - 28,
+        12,
+        null,
+        "#927446"
+    );
+
+    roundedRect(
+        21, 21,
+        W - 42,
+        H - 42,
+        9,
+        null,
+        "rgba(235,205,150,0.2)"
+    );
+
+}
+
+
+/* =====================================================
+   7. DECORATIVE CORNERS
+===================================================== */
+
+function drawCornerDecorations() {
+
+    const corners = [
+        [36, 36],
+        [W - 36, 36],
+        [36, H - 36],
+        [W - 36, H - 36]
+    ];
+
+    corners.forEach(([x, y]) => {
+
+        drawCircle(
+            x,
+            y,
+            6,
+            CONFIG.gold
+        );
+
+        drawCircle(
+            x,
+            y,
+            2,
+            "#fff0c7"
+        );
+
+    });
+
+}
+
+
+/* =====================================================
+   8. PARCHMENT WORKSPACE
+===================================================== */
+
+function drawParchment() {
+
+    const gradient = ctx.createLinearGradient(
+        0, 0, W, H
+    );
+
+    gradient.addColorStop(0, "#f0dfbc");
+    gradient.addColorStop(0.5, "#e4d0a9");
+    gradient.addColorStop(1, "#cdb48a");
+
+    roundedRect(
+        55,
+        65,
+        890,
+        470,
+        12,
+        gradient,
+        "#a6814b"
+    );
+
+    // Inner parchment border
+
+    roundedRect(
+        67,
+        77,
+        866,
+        446,
+        8,
+        null,
+        "rgba(104,72,38,0.45)"
+    );
+
+    // Paper texture
+
+    ctx.save();
+
+    for (let i = 0; i < 110; i++) {
+
+        const x = 75 + (i * 83) % 850;
+        const y = 85 + (i * 47) % 430;
+
+        drawCircle(
+            x,
+            y,
+            1,
+            "rgba(105,74,39,0.10)"
+        );
+
+    }
+
+    ctx.restore();
+
+}
+
+
+/* =====================================================
+   9. CALLIGRAPHY HEADER
+===================================================== */
+
+function drawChamberHeader() {
+
+    drawText(
+        "THE ART OF PRECISION",
+        W / 2,
+        101,
+        23,
+        "#503821",
+        "center",
+        "Cinzel"
+    );
+
+    drawText(
+        "CALLIGRAPHY ENGINEERING CHAMBER",
+        W / 2,
+        129,
+        11,
+        "#82623c",
+        "center",
+        "Orbitron"
+    );
+
+    drawLine(
+        280, 147,
+        720, 147,
+        "#9c7848",
+        1.5
+    );
+
+}
+
+
+/* =====================================================
+   10. CALLIGRAPHY DECORATIONS
+===================================================== */
+
+function drawInkDecorations() {
+
+    ctx.save();
+
+    ctx.globalAlpha = 0.55;
+
+    // Left ornament
+
+    ctx.beginPath();
+
+    ctx.moveTo(100, 190);
+    ctx.bezierCurveTo(
+        145, 145,
+        180, 235,
+        130, 250
+    );
+
+    ctx.bezierCurveTo(
+        95, 265,
+        105, 205,
+        150, 205
+    );
+
+    ctx.strokeStyle = "#795637";
+    ctx.lineWidth = 2;
+
+    ctx.stroke();
+
+    // Right ornament
+
+    ctx.beginPath();
+
+    ctx.moveTo(900, 190);
+
+    ctx.bezierCurveTo(
+        855, 145,
+        820, 235,
+        870, 250
+    );
+
+    ctx.bezierCurveTo(
+        905, 265,
+        895, 205,
+        850, 205
+    );
+
+    ctx.stroke();
+
+    // Small ink flourishes
+
+    for (let i = 0; i < 5; i++) {
+
+        const y = 290 + i * 15;
+
+        drawLine(
+            90,
+            y,
+            130,
+            y - 8,
+            "#927047",
+            1
+        );
+
+        drawLine(
+            870,
+            y - 8,
+            910,
+            y,
+            "#927047",
+            1
+        );
+
+    }
+
+    ctx.restore();
+
+}
+
+
+/* =====================================================
+   11. POTENTIOMETER HOUSING
+===================================================== */
+
+function drawPotentiometerHousing() {
+
+    // Outer housing
+
+    roundedRect(
+        220,
+        190,
+        560,
+        190,
+        13,
+        "#473a2b",
+        "#88663b"
+    );
+
+    // Inner housing
+
+    roundedRect(
+        233,
+        203,
+        534,
+        164,
+        9,
+        "#292c2b",
+        "#c49b5c"
+    );
+
+    // Label
+
+    drawText(
+        "PRECISION POTENTIOMETER",
+        500,
+        223,
+        15,
+        CONFIG.goldLight,
+        "center",
+        "Orbitron"
+    );
+
+    drawText(
+        "VARIABLE RESISTANCE CONTROL",
+        500,
+        246,
+        10,
+        "#c5b18b",
+        "center",
+        "Rajdhani"
+    );
+
+}
+
+
+/* =====================================================
+   12. RESISTIVE TRACK
+===================================================== */
+
+function drawResistiveTrack() {
+
+    const startX = 320;
+    const endX = 680;
+    const trackY = 295;
+
+    // Track base
+
+    roundedRect(
+        startX,
+        trackY - 13,
+        endX - startX,
+        26,
+        6,
+        "#171b1b",
+        "#b18a50"
+    );
+
+    // Resistive element
+
+    const gradient = ctx.createLinearGradient(
+        startX,
+        0,
+        endX,
+        0
+    );
+
+    gradient.addColorStop(0, "#8a633c");
+    gradient.addColorStop(0.5, "#d1ae72");
+    gradient.addColorStop(1, "#8a633c");
+
+    roundedRect(
+        startX + 8,
+        trackY - 5,
+        endX - startX - 16,
+        10,
+        3,
+        gradient
+    );
+
+    // Measurement divisions
+
+    for (let i = 0; i <= 10; i++) {
+
+        const x = startX + (endX - startX) * (i / 10);
+
+        drawLine(
+            x,
+            trackY + 17,
+            x,
+            trackY + (i % 5 === 0 ? 29 : 23),
+            "#4d3c29",
+            1.5
+        );
+
+        if (i % 2 === 0) {
+
+            drawText(
+                `${i * 10}%`,
+                x,
+                trackY + 43,
+                10,
+                "#55432d"
+            );
+
+        }
+
+    }
+
+    drawText(
+        "RESISTIVE ELEMENT",
+        500,
+        357,
+        10,
+        "#e4ca9c",
+        "center",
+        "Orbitron"
+    );
+
+}
+
+
+/* =====================================================
+   13. WIPER CONTACT
+===================================================== */
+
+function drawWiper() {
+
+    const startX = 328;
+    const endX = 672;
+
+    const position = Math.max(
+        0,
+        Math.min(1, game.wiperPosition)
+    );
+
+    const x = startX + (endX - startX) * position;
+
+    // Contact arm
+
+    drawLine(
+        x,
+        266,
+        x,
+        283,
+        "#e7c27f",
+        5
+    );
+
+    // Contact point
+
+    drawCircle(
+        x,
+        295,
+        9,
+        "#e6c17e",
+        "#513b22"
+    );
+
+    drawCircle(
+        x,
+        295,
+        3,
+        "#fff0c5"
+    );
+
+    // Indicator
+
+    roundedRect(
+        x - 37,
+        258,
+        74,
+        22,
+        5,
+        "#30261c",
+        "#b78d4f"
+    );
+
+    drawText(
+        `${Math.round(position * 100)}%`,
+        x,
+        269,
+        10,
+        "#f2d9a6",
+        "center",
+        "Orbitron"
+    );
+
+}
+
+
+/* =====================================================
+   14. OUTPUT CONNECTIONS
+===================================================== */
+
+function drawOutputConnections() {
+
+    // Left wire
+
+    drawLine(
+        320, 295,
+        280, 295,
+        "#d5a95f",
+        4
+    );
+
+    drawLine(
+        280, 295,
+        280, 420,
+        "#d5a95f",
+        4
+    );
+
+    // Right wire
+
+    drawLine(
+        680, 295,
+        720, 295,
+        "#d5a95f",
+        4
+    );
+
+    drawLine(
+        720, 295,
+        720, 420,
+        "#d5a95f",
+        4
+    );
+
+    // Center output wire
+
+    drawLine(
+        500, 305,
+        500, 415,
+        "#d5a95f",
+        4
+    );
+
+    drawCircle(280, 420, 5, "#e7c27f");
+    drawCircle(500, 415, 5, "#e7c27f");
+    drawCircle(720, 420, 5, "#e7c27f");
+
+}
+
+
+/* =====================================================
+   15. MOTOR INDICATORS
+===================================================== */
+
+function drawMotor(x, y, label, voltage, color) {
+
+    // Outer body
+
+    roundedRect(
+        x - 92,
+        y - 42,
+        184,
+        84,
+        9,
+        "#31352f",
+        "#b48c50"
+    );
+
+    // Inner face
+
+    roundedRect(
+        x - 83,
+        y - 33,
+        166,
+        66,
+        6,
+        "#1c2425",
+        "#77613d"
+    );
+
+    // Motor symbol
+
+    drawCircle(
+        x - 54,
+        y,
+        19,
+        "#342d22",
+        "#c59b5a"
+    );
+
+    drawCircle(
+        x - 54,
+        y,
+        10,
+        "#d5b375"
+    );
+
+    // Motor details
+
+    drawLine(
+        x - 54,
+        y - 13,
+        x - 54,
+        y + 13,
+        "#614a2d",
+        2
+    );
+
+    drawLine(
+        x - 67,
+        y,
+        x - 41,
+        y,
+        "#614a2d",
+        2
+    );
+
+    // Text
+
+    drawText(
+        label,
+        x + 17,
+        y - 12,
+        11,
+        CONFIG.goldLight,
+        "center",
+        "Orbitron"
+    );
+
+    drawText(
+        voltage.toFixed(2) + " V",
+        x + 17,
+        y + 13,
+        17,
+        color,
+        "center",
+        "Orbitron"
+    );
+
+}
+
+
+/* =====================================================
+   16. TWIN MOTOR SYSTEM
+===================================================== */
+
+function drawTwinMotors() {
+
+    drawMotor(
+        280,
+        455,
+        "MOTOR A",
+        game.voltageA,
+        "#76b9e8"
+    );
+
+    drawMotor(
+        720,
+        455,
+        "MOTOR B",
+        game.voltageB,
+        "#58d69a"
+    );
+
+}
+
+
+/* =====================================================
+   17. TARGET VOLTAGE PANEL
+===================================================== */
+
+function drawTargetPanel() {
+
+    roundedRect(
+        390,
+        400,
+        220,
+        85,
+        9,
+        "#443522",
+        "#b38a4b"
+    );
+
+    drawText(
+        "TARGET VOLTAGE",
+        500,
+        424,
+        10,
+        "#e8ca91",
+        "center",
+        "Orbitron"
+    );
+
+    drawText(
+        game.targetVoltage.toFixed(2) + " V",
+        500,
+        457,
+        23,
+        "#f3d99c",
+        "center",
+        "Orbitron"
+    );
+
+}
+
+
+/* =====================================================
+   18. ANIMATED ENERGY INDICATORS
+===================================================== */
+
+function drawEnergyIndicators() {
+
+    const pulse = 0.5 + Math.sin(
+        game.animationTime * 0.003
+    ) * 0.3;
+
+    const points = [
+        [280, 420],
+        [500, 415],
+        [720, 420]
+    ];
+
+    points.forEach(([x, y], i) => {
+
+        drawCircle(
+            x,
+            y,
+            9 + pulse * 3,
+            i === 1
+                ? `rgba(243,217,156,${pulse})`
+                : `rgba(213,173,101,${pulse})`
+        );
+
+    });
+
+}
+
+
+/* =====================================================
+   19. FOOTER INFORMATION
+===================================================== */
+
+function drawCanvasFooter() {
+
+    drawLine(
+        120,
+        505,
+        880,
+        505,
+        "rgba(105,76,43,0.5)",
+        1
+    );
+
+    drawText(
+        "PRECISION  •  BALANCE  •  CONTROL",
+        500,
+        519,
+        11,
+        "#755938",
+        "center",
+        "Orbitron"
+    );
+
+}
+
+
+/* =====================================================
+   20. COMPLETE GAME RENDERER
+===================================================== */
+
+function renderGame() {
+
+    ctx.clearRect(0, 0, W, H);
+
+    drawBackground();
+
+    drawParchment();
+
+    drawCornerDecorations();
+
+    drawChamberHeader();
+
+    drawInkDecorations();
+
+    drawPotentiometerHousing();
+
+    drawOutputConnections();
+
+    drawResistiveTrack();
+
+    drawWiper();
+
+    drawTwinMotors();
+
+    drawTargetPanel();
+
+    drawEnergyIndicators();
+
+    drawCanvasFooter();
+
+}
+
+
+/* =====================================================
+   21. ANIMATION ENGINE
+===================================================== */
+
+function animationLoop(timestamp) {
+
+    if (!game.lastFrame) {
+        game.lastFrame = timestamp;
+    }
+
+    const delta = Math.min(
+        timestamp - game.lastFrame,
+        50
+    );
+
+    game.lastFrame = timestamp;
+
+    if (!game.paused) {
+
+        game.animationTime += delta;
+
+    }
+
+    renderGame();
+
+    game.frame++;
+
+    requestAnimationFrame(animationLoop);
+
+}
+
+
+/* =====================================================
+   22. INITIAL GAME DISPLAY
+===================================================== */
+
+function initializeGame() {
+
+    game.running = false;
+    game.paused = false;
+
+    game.level = 1;
+    game.score = 0;
+
+    game.time = 0;
+    game.accuracy = 100;
+
+    game.progress = 0;
+
+    game.voltageA = 0;
+    game.voltageB = 0;
+
+    game.targetVoltage = 5;
+
+    game.wiperPosition = 0.5;
+
+    game.animationTime = 0;
+
+    if (UI.level) {
+        UI.level.textContent = "01";
+    }
+
+    if (UI.score) {
+        UI.score.textContent = "0000";
+    }
+
+    if (UI.time) {
+        UI.time.textContent = "00:00";
+    }
+
+    if (UI.accuracy) {
+        UI.accuracy.textContent = "100%";
+    }
+
+    if (UI.gameState) {
+        UI.gameState.textContent = "STANDBY";
+    }
+
+    if (UI.connection) {
+        UI.connection.textContent = "ONLINE";
+    }
+
+    if (UI.motorA) {
+        UI.motorA.textContent = "READY";
+    }
+
+    if (UI.motorB) {
+        UI.motorB.textContent = "READY";
+    }
+
+    if (UI.voltageA) {
+        UI.voltageA.textContent = "0.00 V";
+    }
+
+    if (UI.voltageB) {
+        UI.voltageB.textContent = "0.00 V";
+    }
+
+    if (UI.precision) {
+        UI.precision.style.width = "0%";
+    }
+
+    if (UI.precisionValue) {
+        UI.precisionValue.textContent = "0%";
+    }
+
+    if (UI.progress) {
+        UI.progress.style.width = "0%";
+    }
+
+    if (UI.progressText) {
+        UI.progressText.textContent = "0% COMPLETED";
+    }
+
+    if (UI.startOverlay) {
+        UI.startOverlay.classList.remove("hidden");
+    }
+
+    if (UI.resultOverlay) {
+        UI.resultOverlay.classList.add("hidden");
+    }
+
+    renderGame();
+
+}
+
+
+/* =====================================================
+   23. BASIC BUTTON INITIALIZATION
+===================================================== */
+
+function initializeButtons() {
+
+    if (UI.startButton) {
+
+        UI.startButton.addEventListener("click", () => {
+
+            if (UI.startOverlay) {
+                UI.startOverlay.classList.add("hidden");
+            }
+
+            game.running = true;
+
+            if (UI.gameState) {
+                UI.gameState.textContent = "READY";
+            }
+
+        });
+
+    }
+
+    if (UI.pauseButton) {
+
+        UI.pauseButton.addEventListener("click", () => {
+
+            game.paused = !game.paused;
+
+            UI.pauseButton.textContent = game.paused
+                ? "RESUME"
+                : "PAUSE";
+
+            if (UI.gameState) {
+                UI.gameState.textContent = game.paused
+                    ? "PAUSED"
+                    : "READY";
+            }
+
+        });
+
+    }
+
+    if (UI.restartButton) {
+
+        UI.restartButton.addEventListener("click", () => {
+
+            initializeGame();
+
+            UI.pauseButton.textContent = "PAUSE";
+
+        });
+
+    }
+
+    if (UI.soundButton) {
+
+        UI.soundButton.addEventListener("click", () => {
+
+            game.sound = !game.sound;
+
+            UI.soundButton.textContent = game.sound
+                ? "SOUND ON"
+                : "SOUND OFF";
+
+        });
+
+    }
+
+    if (UI.hintButton) {
+
+        UI.hintButton.addEventListener("click", () => {
+
+            if (UI.instruction) {
+
+                UI.instruction.textContent =
+                    "Observe the resistive track and prepare to adjust the wiper position. Detailed gameplay instructions will be introduced in the next development stages.";
+
+            }
+
+        });
+
+    }
+
+    if (UI.levelOne) {
+
+        UI.levelOne.addEventListener("click", () => {
+
+            selectLevel(1);
+
+        });
+
+    }
+
+    if (UI.levelTwo) {
+
+        UI.levelTwo.addEventListener("click", () => {
+
+            selectLevel(2);
+
+        });
+
+    }
+
+}
+
+
+/* =====================================================
+   24. LEVEL SELECTION
+===================================================== */
+
+function selectLevel(level) {
+
+    game.level = level;
+
+    game.targetVoltage = level === 1 ? 5 : 7;
+
+    if (UI.level) {
+        UI.level.textContent = String(level).padStart(2, "0");
+    }
+
+    if (UI.levelOne) {
+        UI.levelOne.classList.toggle(
+            "active",
+            level === 1
+        );
+    }
+
+    if (UI.levelTwo) {
+        UI.levelTwo.classList.toggle(
+            "active",
+            level === 2
+        );
+    }
+
+    if (UI.mission) {
+
+        UI.mission.textContent = level === 1
+            ? "Explore the potentiometer and understand precision control."
+            : "Prepare for advanced resistance and output balancing.";
+
+    }
+
+    renderGame();
+
+}
+
+
+/* =====================================================
+   25. STARTUP
+===================================================== */
+
+function startEngine() {
+
+    initializeCanvas();
+
+    initializeGame();
+
+    initializeButtons();
+
+    window.addEventListener(
+        "resize",
+        resizeCanvas
+    );
+
+    requestAnimationFrame(animationLoop);
+
+}
+
+
+/* =====================================================
+   26. RUN ENGINE
+===================================================== */
+
+startEngine();
+
+/* ================= END OF COMMIT 04 ================= */
