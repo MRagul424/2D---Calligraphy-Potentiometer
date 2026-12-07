@@ -1113,3 +1113,154 @@ button:disabled {
     }
 
 }
+/* ============================================
+   COMMIT 08 - ANIMATION & FEEDBACK ENHANCEMENTS
+============================================ */
+
+/* ---------- GAME STATE FEEDBACK ---------- */
+
+.game-state {
+    transition:
+        color 0.25s ease,
+        background 0.25s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.game-state.running {
+    color: var(--green);
+    border-color: rgba(88, 214, 154, 0.5);
+    box-shadow: 0 0 12px rgba(88, 214, 154, 0.12);
+}
+
+.game-state.paused {
+    color: var(--gold-light);
+    border-color: var(--gold);
+    animation: pausedPulse 1.5s infinite;
+}
+
+.game-state.error {
+    color: var(--red);
+    border-color: var(--red);
+    box-shadow: 0 0 14px rgba(237, 119, 119, 0.2);
+}
+
+@keyframes pausedPulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.55;
+    }
+}
+
+/* ---------- HUD FEEDBACK ---------- */
+
+.hud-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.hud-card::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 0;
+    height: 2px;
+    background: var(--gold-light);
+    transition: width 0.35s ease;
+}
+
+.hud-card:hover::after {
+    width: 100%;
+}
+
+/* ---------- PRECISION METER ---------- */
+
+.meter-fill,
+.progress-fill {
+    position: relative;
+    overflow: hidden;
+}
+
+.meter-fill::after,
+.progress-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        110deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.28) 50%,
+        transparent 80%
+    );
+    transform: translateX(-100%);
+    animation: meterShine 2.5s infinite;
+}
+
+@keyframes meterShine {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+/* ---------- CONTROL FEEDBACK ---------- */
+
+.control-button,
+.primary-button,
+.level-button {
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.control-button:active,
+.level-button:active {
+    transform: scale(0.97);
+}
+
+/* ---------- CANVAS FEEDBACK ---------- */
+
+.canvas-wrapper {
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.canvas-wrapper:focus-within {
+    border-color: var(--gold-light);
+    box-shadow:
+        inset 0 0 30px rgba(0, 0, 0, 0.45),
+        0 0 20px rgba(213, 173, 101, 0.18);
+}
+
+/* ---------- RESULT OVERLAY ---------- */
+
+#resultOverlay:not(.hidden) .overlay-content {
+    animation: resultReveal 0.55s cubic-bezier(
+        0.2, 0.8, 0.2, 1
+    );
+}
+
+@keyframes resultReveal {
+    from {
+        opacity: 0;
+        transform: translateY(25px) scale(0.94);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ---------- ACCESSIBILITY ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .meter-fill::after,
+    .progress-fill::after,
+    .game-state.paused {
+        animation: none !important;
+    }
+}
