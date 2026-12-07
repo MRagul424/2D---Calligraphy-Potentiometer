@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#030914">
 <title>G0806 | Calligraphy Potentiometer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +16,10 @@
   <header class="game-header">
     <div class="brand">
       <img class="brand-logo" src="assets/images/logo.png" alt="Calligraphy Potentiometer logo">
-      <p>G0806 / THE SCIENCE OF PRECISION</p>
+      <div class="brand-info">
+        <h1>CALLIGRAPHY <span>POTENTIOMETER</span></h1>
+        <p>G0806 / THE SCIENCE OF PRECISION</p>
+      </div>
     </div>
     <div class="header-hud">
       <div class="nav-stat"><span>LEVEL</span><strong id="levelDisplay">01</strong></div>
@@ -57,6 +60,7 @@
       <div class="canvas-wrapper">
         <canvas id="gameCanvas" width="1000" height="600" aria-label="Potentiometer simulation"></canvas>
       </div>
+      <p class="rotate-tip">↻ Rotate your phone sideways for a bigger game view.</p>
       <div class="game-controls">
         <button id="pauseButton" class="control-button">Ⅱ PAUSE</button>
         <button id="restartButton" class="control-button">↻ RESTART</button>

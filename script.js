@@ -188,7 +188,7 @@ function drawTrack() {
 }
 
 function drawWires() {
-  const wires = [[[TS - 12, TY], [150, TY], [150, 480]], [[TE + 12, TY], [850, TY], [850, 480]]];
+  const wires = [[[TS - 12, TY], [150, TY], [150, 474]], [[TE + 12, TY], [850, TY], [850, 474]]];
   wires.forEach((w, i) => {
     ctx.beginPath(); ctx.moveTo(...w[0]); w.slice(1).forEach(p => ctx.lineTo(...p)); ctx.strokeStyle = "rgba(25,211,255,.55)"; ctx.lineWidth = 4; ctx.stroke();
     w.len = 0; for (let k = 1; k < w.length; k++) w.len += Math.hypot(w[k][0]-w[k-1][0], w[k][1]-w[k-1][1]);
@@ -196,21 +196,58 @@ function drawWires() {
   });
 }
 
-function drawMotor(cx, cy, label, v, color, rot) {
-  const on = v > .1, pulse = (Math.sin(g.t * .005) + 1) / 2;
-  ctx.save(); ctx.shadowColor = on ? color : "#334"; ctx.shadowBlur = on ? 10 + pulse * 10 : 3;
-  const sh = ctx.createLinearGradient(cx - 95, cy - 35, cx + 95, cy + 35);
-  sh.addColorStop(0, "#0a1826"); sh.addColorStop(.25, "#9db6c8"); sh.addColorStop(.5, "#1d3347"); sh.addColorStop(.8, "#587990"); sh.addColorStop(1, "#0a1826");
-  rr(cx - 95, cy - 35, 190, 70, 12, sh, "#bfe6f7"); ctx.restore();
-  rr(cx - 86, cy - 27, 172, 54, 8, "#030a13", "rgba(150,220,255,.5)");
-  circ(cx - 55, cy, 24, "#07111d", "#b6d5e8");
-  ctx.save(); ctx.translate(cx - 55, cy); ctx.rotate(rot);
-  for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(6, -20); ctx.lineTo(-6, -20); ctx.closePath(); ctx.fillStyle = on ? color : "#6b7a89"; ctx.fill(); }
+function drawMotor(cx, cy, label, v, color, rot, tx) {
+  const on = v > .1, sp = Math.min(1, v / 10), pulse = (Math.sin(g.t * .005) + 1) / 2;
+  const jx = on ? (Math.random() - .5) * sp * 1.4 : 0, jy = on ? (Math.random() - .5) * sp * 1.4 : 0;
+  ctx.save(); ctx.translate(cx + jx, cy + jy);
+  // base plate and feet
+  rr(-80, 31, 170, 9, 3, "#1c2b38", "#6f8ea4", 1);
+  [-68, 76].forEach(x => circ(x, 35.5, 2.5, "#b7cbd9", "#2b3f50", 1));
+  // heat / power glow
+  if (on) {
+    const gl = ctx.createRadialGradient(-55, 0, 10, -55, 0, 58);
+    gl.addColorStop(0, color); gl.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = .15 + sp * .3 + pulse * .1; circ(-55, 0, 58, gl); ctx.globalAlpha = 1;
+  }
+  // cylindrical can body
+  const body = ctx.createLinearGradient(0, -34, 0, 34);
+  body.addColorStop(0, "#1b2b3a"); body.addColorStop(.12, "#c9dbe8"); body.addColorStop(.3, "#7e9bb0");
+  body.addColorStop(.55, "#2d4558"); body.addColorStop(.85, "#14222f"); body.addColorStop(1, "#0a141d");
+  ctx.shadowColor = on ? color : "#000"; ctx.shadowBlur = on ? 8 + pulse * 8 + sp * 8 : 4;
+  rr(-30, -34, 112, 68, 9, body, "#a9cfe3", 1.5); ctx.shadowBlur = 0;
+  for (let i = 0; i < 8; i++) { line(-18 + i * 11, -30, -18 + i * 11, 30, "rgba(0,0,0,.35)", 2); line(-17 + i * 11, -30, -17 + i * 11, 30, "rgba(255,255,255,.14)", 1); }
+  // nameplate / digital readout
+  rr(-8, -20, 84, 42, 6, "#050d16", "rgba(150,220,255,.5)", 1.2);
+  txt(label, 34, -9, 10, "#bfeaff", "Orbitron");
+  txt(v.toFixed(2) + " V", 34, 10, 16, color, "Orbitron");
+  circ(70, -27, 3.5, on ? C.green : "#66717d", "#d8fff4", 1);
+  // brass terminal post where the wire connects
+  rr(tx - 6, -43, 12, 11, 3, "#d9a441", "#6b4d12", 1); line(tx - 3, -38, tx + 3, -38, "#6b4d12", 1.5);
+  // front end-bell with bolts
+  const bell = ctx.createRadialGradient(-62, -10, 4, -55, 0, 38);
+  bell.addColorStop(0, "#e5f1f8"); bell.addColorStop(.5, "#7f9db2"); bell.addColorStop(1, "#1e3141");
+  circ(-55, 0, 36, bell, "#cfe9f7", 2);
+  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; circ(-55 + Math.cos(a) * 30, Math.sin(a) * 30, 2.6, "#dbe8f1", "#3b546a", 1); }
+  circ(-55, 0, 25, "#030a11", "#5f7f95", 2);
+  // spinning armature (copper windings) with motion blur
+  ctx.save(); ctx.translate(-55, 0);
+  const seg = (rt, al) => {
+    ctx.save(); ctx.rotate(rt); ctx.globalAlpha = al;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4; ctx.beginPath(); ctx.arc(0, 0, 22, a, a + .55); ctx.arc(0, 0, 8, a + .55, a, true); ctx.closePath();
+      ctx.fillStyle = i % 2 ? "#c47a3a" : "#4a6479"; ctx.fill();
+    }
+    ctx.restore();
+  };
+  seg(rot, on ? 1 - sp * .5 : 1);
+  if (on) { seg(rot - .18 * sp - .05, .3 * sp + .1); seg(rot - .4 * sp - .1, .2 * sp); }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 6; line(Math.cos(a) * 24, Math.sin(a) * 24, -Math.cos(a) * 24, -Math.sin(a) * 24, "rgba(190,215,230,.5)", 2); }
   ctx.restore();
-  circ(cx - 55, cy, 6, "#d7f7ff", "#fff");
-  txt(label, cx + 25, cy - 12, 11, "#d9f6ff", "Orbitron");
-  txt(v.toFixed(2) + " V", cx + 25, cy + 12, 17, color, "Orbitron");
-  circ(cx + 78, cy - 19, 4, on ? C.green : "#66717d", "#d8fff4", 1);
+  // shaft cap
+  circ(-55, 0, 8, "#dff3ff", "#fff", 1.5);
+  ctx.save(); ctx.translate(-55, 0); ctx.rotate(rot); line(-5, 0, 5, 0, "#40586b", 2); ctx.restore();
+  ctx.restore();
 }
 
 function drawTarget() {
@@ -240,7 +277,7 @@ function render() {
   try {
     ctx.clearRect(0, 0, W, H);
     drawBackground(); drawTitle(); drawGauge(); drawWires(); drawTrack(); drawKnob();
-    drawMotor(220, 515, "MOTOR A", g.vA, "#8fb7ff", g.rotA); drawMotor(780, 515, "MOTOR B", g.vB, C.ice, g.rotB);
+    drawMotor(220, 515, "MOTOR A", g.vA, "#8fb7ff", g.rotA, -70); drawMotor(780, 515, "MOTOR B", g.vB, C.ice, g.rotB, 70);
     drawTarget(); drawParticles(); drawOverlayFx();
     txt("PRECISION / BALANCE / CONTROL", CX, 570, 11, C.muted, "Orbitron");
   } catch (e) { console.error("Render error", e); }
@@ -420,7 +457,7 @@ function refreshLevels() {
 
 function selectLevel(n) {
   if (n === 2 && !unlocked()) { UI.menuLevelInfo.textContent = "LEVEL 2 LOCKED / COMPLETE LEVEL 1"; tone(160, .12, "square", .025); return; }
-  selected = n; reset(n); refreshLevels(); showOverlay("menuOverlay"); tone(480, .07);
+  selected = n; refreshLevels(); startMission(n);
 }
 
 function showHint() {

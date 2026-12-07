@@ -16,7 +16,7 @@ button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.6)}
 .hidden{display:none!important}
 
 .game-container{position:relative;z-index:1;width:min(1900px,100%);min-height:100svh;margin:auto;
-padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:10px}
 
 /* HEADER */
 .game-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 18px;
@@ -29,7 +29,8 @@ background:linear-gradient(var(--c),var(--a));box-shadow:0 0 14px var(--c)}
 .brand-logo{height:66px;width:auto;max-width:200px;object-fit:contain;display:block;
 filter:drop-shadow(0 0 10px rgba(25,211,255,.45));animation:logoPulse 4s ease-in-out infinite}
 @keyframes logoPulse{50%{filter:drop-shadow(0 0 18px rgba(25,211,255,.8))}}
-.brand p{font:700 10px var(--h);letter-spacing:1.5px;color:var(--m)}
+.brand-info h1{font:900 clamp(15px,1.6vw,24px) var(--h);letter-spacing:1px;line-height:1.1}.brand-info h1 span{color:var(--c)}
+.brand-info p{margin-top:5px;font:700 10px var(--h);letter-spacing:1.5px;color:var(--m)}
 .header-hud{display:grid;grid-template-columns:repeat(4,minmax(80px,1fr));gap:8px;flex:1;max-width:560px}
 .nav-stat{padding:7px 10px;border:1px solid rgba(25,211,255,.2);border-radius:9px;background:rgba(1,8,17,.75);
 display:flex;flex-direction:column;gap:3px}
@@ -50,7 +51,7 @@ animation:hintGlow 4s ease-in-out infinite}
 .hint-banner p{font:700 18px var(--b);color:#dcecf8}
 
 /* LAYOUT: narrow side panels, big console */
-.main-layout{display:grid;grid-template-columns:185px minmax(0,1fr) 185px;gap:12px;align-items:start;flex:1}
+.main-layout{display:grid;grid-template-columns:165px minmax(0,1fr) 165px;gap:10px;align-items:start;flex:1}
 .side-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
 .panel-section{padding:11px;border:1px solid rgba(34,171,235,.22);border-radius:11px;
 background:linear-gradient(145deg,rgba(12,39,65,.75),rgba(4,15,29,.7))}
@@ -86,7 +87,7 @@ color:var(--c2);border:1px solid rgba(25,211,255,.4);background:rgba(0,150,220,.
 .game-state.paused{color:var(--a);border-color:var(--a)}
 .game-state.error{color:var(--red);border-color:var(--red)}
 @keyframes stateGlow{50%{box-shadow:0 0 14px rgba(78,255,195,.35)}}
-.canvas-wrapper{width:min(100%,calc((100svh - 300px)*1.6667));min-width:min(100%,480px);margin:0 auto;border-radius:10px;overflow:hidden;
+.canvas-wrapper{width:min(100%,calc((100dvh - 270px)*1.6667));min-width:min(100%,560px);margin:0 auto;border-radius:10px;overflow:hidden;
 border:1px solid rgba(35,196,255,.5);background:#020812;box-shadow:inset 0 0 28px rgba(0,153,255,.15),0 0 26px rgba(0,153,255,.15)}
 #gameCanvas{display:block;width:100%;height:auto;aspect-ratio:5/3;touch-action:none;cursor:grab}
 #gameCanvas:active{cursor:grabbing}
@@ -158,9 +159,22 @@ border:1px solid rgba(25,211,255,.2);border-radius:9px;font-size:17px}
 .game-header{flex-wrap:wrap}.header-hud{order:3;flex-basis:100%;max-width:none}}
 @media(max-width:640px){
 .game-container{padding:7px;gap:7px}
-.brand-logo{height:50px}.brand p{display:none}
+.brand-logo{height:46px}.brand-info p{display:none}.brand-info h1{font-size:13px}
 .nav-stat strong{font-size:14px}.nav-stat{padding:6px}
 .hint-banner{flex-wrap:wrap;gap:6px}.hint-banner p{flex:1 1 100%;font-size:15px;order:3}
 .control-button{min-width:30%;font-size:9px;padding:10px 4px}
 .game-footer{justify-content:center;font-size:7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* DEVICE FIXES */
+html{-webkit-text-size-adjust:100%}
+button{touch-action:manipulation;min-height:40px}
+.rotate-tip{display:none;text-align:center;font:700 13px var(--b);color:var(--a)}
+@media(max-width:640px) and (orientation:portrait){.rotate-tip{display:block}}
+@media(max-width:1100px){.canvas-wrapper{min-width:0}.main-layout{gap:8px}}
+@media(max-height:520px) and (orientation:landscape){
+.game-header{padding:5px 12px}.brand-logo{height:40px}.brand-info p,.hint-label,.hint-key{display:none}
+.hint-banner{min-height:34px;padding:4px 12px}.hint-banner p{font-size:15px}
+.nav-stat{padding:4px 8px}.nav-stat strong{font-size:14px}
+.overlay-content{padding:16px}.menu-logo{max-width:200px}.menu-btn{padding:9px}.overlay-content h2{margin:6px 0}}
+@media(max-width:380px){.header-hud{grid-template-columns:repeat(2,1fr)}.control-button{min-width:45%}}
