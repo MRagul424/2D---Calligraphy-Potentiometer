@@ -1,465 +1,184 @@
-<!-- ==================== FILE: index.html ==================== -->
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#120d1f">
-    <meta name="description" content="G0806 - Calligraphy Potentiometer. Master voltage, precision and control.">
-
-    <title>G0806 | Calligraphy Potentiometer</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="style.css">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#030914">
+<title>G0806 | Calligraphy Potentiometer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-
 <div class="game-container">
 
-    <!-- NAVBAR -->
-
-    <header class="game-header">
-
-        <div class="brand">
-            <div class="brand-icon"><img src="assets/images/logo.png" alt="Calligraphy Potentiometer logo"></div>
-
-            <div class="brand-info">
-                <h1>CALLIGRAPHY <span>POTENTIOMETER</span></h1>
-                <p>G0806 / THE SCIENCE OF PRECISION</p>
-            </div>
-        </div>
-
-        <div class="header-hud">
-
-            <div class="nav-stat">
-                <span>LEVEL</span>
-                <strong id="levelDisplay">01</strong>
-            </div>
-
-            <div class="nav-stat">
-                <span>SCORE</span>
-                <strong id="scoreDisplay">0000</strong>
-            </div>
-
-            <div class="nav-stat">
-                <span>TIME</span>
-                <strong id="timeDisplay">01:30</strong>
-            </div>
-
-            <div class="nav-stat">
-                <span>ACCURACY</span>
-                <strong id="accuracyDisplay">0%</strong>
-            </div>
-
-        </div>
-
-        <div class="header-status">
-            <span class="status-dot"></span>
-            <span id="headerStatus">SYSTEM READY</span>
-        </div>
-
-    </header>
-
-
-    <!-- LIVE HINT: directly below the navbar -->
-    <div class="hint-banner" id="hintBanner">
-        <span class="hint-icon">✦</span>
-        <span class="hint-label">MISSION HINT</span>
-        <p id="instructionText">Select a level, start the mission, then adjust the wiper to match the target voltage.</p>
-        <span class="hint-key">SPACE / PAUSE</span>
+  <header class="game-header">
+    <div class="brand">
+      <img class="brand-logo" src="assets/images/logo.png" alt="Calligraphy Potentiometer logo">
+      <p>G0806 / THE SCIENCE OF PRECISION</p>
     </div>
-
-    <!-- MAIN GAME AREA -->
-
-    <main class="main-layout">
-
-        <!-- LEFT PANEL -->
-
-        <aside class="side-panel left-panel">
-
-            <section class="panel-section">
-
-                <div class="section-heading">
-                    <span class="section-icon">◈</span>
-                    MISSION CONTROL
-                </div>
-
-                <div class="mission-info">
-                    <span class="mini-label">CURRENT OBJECTIVE</span>
-
-                    <p id="missionText">
-                        Select your level from the main menu and begin the challenge.
-                    </p>
-                </div>
-
-            </section>
-
-
-            <section class="panel-section">
-
-                <div class="section-heading">
-                    <span class="section-icon">◎</span>
-                    SYSTEM STATUS
-                </div>
-
-                <div class="status-row">
-                    <span>Connection</span>
-                    <strong id="connectionStatus">ONLINE</strong>
-                </div>
-
-                <div class="status-row">
-                    <span>Motor A</span>
-                    <strong id="motorAStatus">READY</strong>
-                </div>
-
-                <div class="status-row">
-                    <span>Motor B</span>
-                    <strong id="motorBStatus">READY</strong>
-                </div>
-
-                <div class="status-row">
-                    <span>Wiper</span>
-                    <strong id="wiperStatus">LOCKED</strong>
-                </div>
-
-            </section>
-</aside>
-
-
-        <!-- CENTER GAME -->
-
-        <section class="game-panel">
-
-            <div class="game-panel-header">
-
-                <div>
-                    <span class="mini-label">LIVE SIMULATION</span>
-                    <h2>THE PRECISION CHAMBER</h2>
-                </div>
-
-                <div class="game-state" id="gameState">
-                    STANDBY
-                </div>
-
-            </div>
-
-
-            <div class="canvas-wrapper">
-
-                <canvas id="gameCanvas" width="1000" height="600" aria-label="Interactive potentiometer simulation">
-                    Your browser does not support HTML5 Canvas.
-                </canvas>
-
-            </div>
-
-
-            <div class="game-controls">
-
-                <button id="pauseButton" class="control-button">
-                    Ⅱ PAUSE
-                </button>
-
-                <button id="restartButton" class="control-button">
-                    ↻ RESTART
-                </button>
-
-                <button id="soundButton" class="control-button">
-                    ♪ SOUND ON
-                </button>
-
-                <button id="hintButton" class="control-button">
-                    ✧ HINT
-                </button>
-
-                <button id="mainMenuButton" class="control-button menu-control">
-                    ⌂ MENU
-                </button>
-
-            </div>
-
-        </section>
-
-
-        <!-- RIGHT PANEL -->
-
-        <aside class="side-panel right-panel">
-
-            <section class="panel-section">
-
-                <div class="section-heading">
-                    <span class="section-icon">◉</span>
-                    PRECISION METER
-                </div>
-
-                <div class="meter-container">
-
-                    <div class="meter-track">
-                        <div class="meter-fill" id="precisionMeter"></div>
-                    </div>
-
-                    <strong id="precisionValue">0%</strong>
-
-                </div>
-
-                <p class="panel-description">
-                    Maintain the required voltage range.
-                </p>
-
-            </section>
-
-
-            <section class="panel-section">
-
-                <div class="section-heading">
-                    <span class="section-icon">⌁</span>
-                    OUTPUT MONITOR
-                </div>
-
-                <div class="output-box">
-                    <span>VOLTAGE A</span>
-                    <strong id="voltageA">8.00 V</strong>
-                </div>
-
-                <div class="output-box">
-                    <span>VOLTAGE B</span>
-                    <strong id="voltageB">2.00 V</strong>
-                </div>
-
-                <div class="output-box target-output">
-                    <span>TARGET</span>
-                    <strong id="targetVoltageDisplay">5.00 V</strong>
-                </div>
-
-            </section>
-
-
-            <section class="panel-section">
-
-                <div class="section-heading">
-                    <span class="section-icon">◴</span>
-                    MISSION PROGRESS
-                </div>
-
-                <div class="progress-track">
-                    <div id="progressBar" class="progress-fill"></div>
-                </div>
-
-                <p id="progressText">0% COMPLETED</p>
-
-            </section>
-</aside>
-
-    </main>
-
-
-    <!-- FOOTER -->
-
-    <footer class="game-footer">
-        <span>G0806 / CALLIGRAPHY POTENTIOMETER</span>
-        <span>PRECISION IS POWER</span>
-        <span>CHROME NEON EDITION</span>
-    </footer>
-
-
-    <!-- MAIN MENU -->
-
-    <div class="game-overlay menu-overlay" id="menuOverlay">
-        <div class="overlay-content menu-content">
-            <div class="menu-emblem">
-                <img src="assets/images/logo.png" alt="Calligraphy Potentiometer logo">
-            </div>
-            <span class="overlay-tag">G0806 / ENGINEERING EXPERIENCE</span>
-            <button id="startButton" class="primary-button menu-action-button">
-                <span>▶</span> START GAME
-            </button>
-            <div class="menu-buttons">
-                <button id="menuLevelButton" class="secondary-button">◈ LEVEL SELECT</button>
-                <button id="settingsButton" class="secondary-button">⚙ SETTINGS</button>
-                <button id="instructionsButton" class="secondary-button">ⓘ HOW TO PLAY</button>
-            </div>
-            <button id="menuSoundButton" class="sound-menu-button menu-action-button">♪ SOUND: ON</button>
-            <div class="menu-bottom-line">TWO LEVELS / ONE PRECISION CHALLENGE</div>
-        </div>
+    <div class="header-hud">
+      <div class="nav-stat"><span>LEVEL</span><strong id="levelDisplay">01</strong></div>
+      <div class="nav-stat"><span>SCORE</span><strong id="scoreDisplay">0000</strong></div>
+      <div class="nav-stat"><span>TIME</span><strong id="timeDisplay">01:30</strong></div>
+      <div class="nav-stat"><span>ACCURACY</span><strong id="accuracyDisplay">0%</strong></div>
     </div>
+    <div class="header-status"><span class="status-dot"></span><span id="headerStatus">SYSTEM READY</span></div>
+  </header>
 
+  <div class="hint-banner">
+    <span class="hint-icon">✦</span>
+    <span class="hint-label">MISSION HINT</span>
+    <p id="instructionText">Press START to begin.</p>
+    <span class="hint-key">SPACE = PAUSE</span>
+  </div>
 
-    <!-- LEVEL SELECT -->
+  <main class="main-layout">
+    <aside class="side-panel left-panel">
+      <section class="panel-section">
+        <div class="section-heading">◈ MISSION</div>
+        <p id="missionText" class="mission-text">Select a level and begin.</p>
+      </section>
+      <section class="panel-section">
+        <div class="section-heading">◎ STATUS</div>
+        <div class="status-row"><span>Link</span><strong id="connectionStatus">ONLINE</strong></div>
+        <div class="status-row"><span>Motor A</span><strong id="motorAStatus">READY</strong></div>
+        <div class="status-row"><span>Motor B</span><strong id="motorBStatus">READY</strong></div>
+        <div class="status-row"><span>Wiper</span><strong id="wiperStatus">LOCKED</strong></div>
+      </section>
+    </aside>
 
-    <div class="game-overlay hidden" id="levelSelectOverlay">
+    <section class="game-panel">
+      <div class="game-panel-header">
+        <div><span class="mini-label">LIVE SIMULATION</span><h2>THE PRECISION CHAMBER</h2></div>
+        <div class="game-state" id="gameState">STANDBY</div>
+      </div>
+      <div class="canvas-wrapper">
+        <canvas id="gameCanvas" width="1000" height="600" aria-label="Potentiometer simulation"></canvas>
+      </div>
+      <div class="game-controls">
+        <button id="pauseButton" class="control-button">Ⅱ PAUSE</button>
+        <button id="restartButton" class="control-button">↻ RESTART</button>
+        <button id="soundButton" class="control-button">♪ SOUND ON</button>
+        <button id="hintButton" class="control-button">✧ HINT</button>
+        <button id="mainMenuButton" class="control-button menu-control">⌂ MENU</button>
+      </div>
+    </section>
 
-        <div class="overlay-content small-overlay">
-
-            <div class="overlay-symbol">◈</div>
-
-            <span class="overlay-tag">CHOOSE YOUR CHALLENGE</span>
-
-            <h2>LEVEL SELECT</h2>
-
-            <button id="chooseLevelOne" class="level-choice active">
-                <span class="level-number">01</span>
-                <span class="level-choice-info">
-                    <strong>FOUNDATIONS</strong>
-                    <small>Precision Training / 90 Seconds</small>
-                </span>
-                <span class="level-arrow">→</span>
-            </button>
-
-            <button id="chooseLevelTwo" class="level-choice">
-                <span class="level-number">02</span>
-                <span class="level-choice-info">
-                    <strong>MASTER CONTROL</strong>
-                    <small>Three Stages / 75 Seconds</small>
-                </span>
-                <span class="level-arrow">→</span>
-            </button>
-
-            <button id="levelSelectBackButton" class="secondary-button full-button">
-                BACK TO MENU
-            </button>
-
+    <aside class="side-panel right-panel">
+      <section class="panel-section">
+        <div class="section-heading">◉ PRECISION</div>
+        <div class="meter-container">
+          <div class="meter-track"><div class="meter-fill" id="precisionMeter"></div></div>
+          <strong id="precisionValue">0%</strong>
         </div>
+      </section>
+      <section class="panel-section">
+        <div class="section-heading">⌁ OUTPUT</div>
+        <div class="output-box"><span>VOLT A</span><strong id="voltageA">8.00 V</strong></div>
+        <div class="output-box"><span>VOLT B</span><strong id="voltageB">2.00 V</strong></div>
+        <div class="output-box target-output"><span>TARGET</span><strong id="targetVoltageDisplay">5.00 V</strong></div>
+      </section>
+      <section class="panel-section">
+        <div class="section-heading">◴ PROGRESS</div>
+        <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+        <p id="progressText">0% COMPLETE</p>
+      </section>
+    </aside>
+  </main>
 
+  <footer class="game-footer">
+    <span>G0806 / CALLIGRAPHY POTENTIOMETER</span>
+    <span>PRECISION IS POWER</span>
+    <span>CHROME NEON EDITION</span>
+  </footer>
+
+  <!-- MAIN MENU -->
+  <div class="game-overlay" id="menuOverlay">
+    <div class="overlay-content menu-content">
+      <img class="menu-logo" src="assets/images/logo.png" alt="Calligraphy Potentiometer logo">
+      <div class="menu-level-info" id="menuLevelInfo">SELECTED: LEVEL 1</div>
+      <button id="startButton" class="primary-button menu-btn">▶ START GAME</button>
+      <button id="menuLevelButton" class="secondary-button menu-btn">◈ LEVEL SELECT</button>
+      <button id="settingsButton" class="secondary-button menu-btn">⚙ SETTINGS</button>
+      <button id="instructionsButton" class="secondary-button menu-btn">ⓘ HOW TO PLAY</button>
+      <button id="menuSoundButton" class="secondary-button menu-btn">♪ SOUND: ON</button>
+      <div class="menu-bottom-line">TWO LEVELS / ONE PRECISION CHALLENGE</div>
     </div>
+  </div>
 
-
-    <!-- SETTINGS -->
-
-    <div class="game-overlay hidden" id="settingsOverlay">
-
-        <div class="overlay-content small-overlay">
-
-            <div class="overlay-symbol">⚙</div>
-
-            <span class="overlay-tag">GAME CONFIGURATION</span>
-
-            <h2>SETTINGS</h2>
-
-            <div class="setting-row">
-                <span>Sound effects</span>
-                <button id="settingsSoundButton" class="secondary-button">
-                    ON
-                </button>
-            </div>
-
-            <div class="setting-row">
-                <span>Game instructions</span>
-                <span class="setting-value">ENABLED</span>
-            </div>
-
-            <button id="settingsBackButton" class="primary-button full-button">
-                BACK TO MENU
-            </button>
-
-        </div>
-
+  <!-- LEVEL SELECT -->
+  <div class="game-overlay hidden" id="levelSelectOverlay">
+    <div class="overlay-content small-overlay">
+      <span class="overlay-tag">CHOOSE YOUR CHALLENGE</span>
+      <h2>LEVEL SELECT</h2>
+      <button id="chooseLevelOne" class="level-choice active">
+        <span class="level-number">01</span>
+        <span class="level-choice-info"><strong>FOUNDATIONS</strong><small>Hit 5 V and hold / 90 s</small></span>
+        <span class="level-arrow">→</span>
+      </button>
+      <button id="chooseLevelTwo" class="level-choice" disabled>
+        <span class="level-number">02</span>
+        <span class="level-choice-info"><strong>MASTER CONTROL</strong><small>Complete Level 1 to unlock</small></span>
+        <span class="level-arrow">🔒</span>
+      </button>
+      <button id="levelSelectBackButton" class="secondary-button full-button">BACK TO MENU</button>
     </div>
+  </div>
 
-
-    <!-- INSTRUCTIONS -->
-
-    <div class="game-overlay hidden" id="instructionsOverlay">
-
-        <div class="overlay-content instructions-content">
-
-            <div class="overlay-symbol">ⓘ</div>
-
-            <span class="overlay-tag">PLAYER GUIDE</span>
-
-            <h2>HOW TO PLAY</h2>
-
-            <div class="instruction-list">
-
-                <p><strong>01.</strong> Select a level and start your mission.</p>
-                <p><strong>02.</strong> Drag the wiper along the potentiometer track.</p>
-                <p><strong>03.</strong> Adjust Motor B to the target voltage.</p>
-                <p><strong>04.</strong> Keep the output within the tolerance range.</p>
-                <p><strong>05.</strong> Hold the target until the progress completes.</p>
-                <p><strong>KEYBOARD:</strong> Use arrow keys to adjust. Hold Shift for larger adjustments. Home and End move to the limits. Press Space to pause or resume.</p>
-
-            </div>
-
-            <button id="instructionsBackButton" class="primary-button full-button">
-                BACK TO MENU
-            </button>
-
-        </div>
-
+  <!-- SETTINGS -->
+  <div class="game-overlay hidden" id="settingsOverlay">
+    <div class="overlay-content small-overlay">
+      <span class="overlay-tag">GAME CONFIGURATION</span>
+      <h2>SETTINGS</h2>
+      <div class="setting-row"><span>Sound effects</span><button id="settingsSoundButton" class="secondary-button">ON</button></div>
+      <div class="setting-row"><span>Saved progress</span><button id="resetProgressButton" class="secondary-button">RESET</button></div>
+      <button id="settingsBackButton" class="primary-button full-button">BACK TO MENU</button>
     </div>
+  </div>
 
-
-    <!-- PAUSE -->
-
-    <div class="game-overlay hidden" id="pauseOverlay">
-
-        <div class="overlay-content small-overlay">
-
-            <div class="overlay-symbol">Ⅱ</div>
-
-            <span class="overlay-tag">MISSION ON HOLD</span>
-
-            <h2>GAME PAUSED</h2>
-
-            <p>Your progress is safe. Resume when you are ready.</p>
-
-            <button id="resumeButton" class="primary-button full-button">
-                RESUME GAME
-            </button>
-
-            <button id="pauseMenuButton" class="secondary-button full-button">
-                MAIN MENU
-            </button>
-
-        </div>
-
+  <!-- HOW TO PLAY -->
+  <div class="game-overlay hidden" id="instructionsOverlay">
+    <div class="overlay-content small-overlay">
+      <span class="overlay-tag">PLAYER GUIDE</span>
+      <h2>HOW TO PLAY</h2>
+      <div class="instruction-list">
+        <p><strong>01.</strong> Press START GAME.</p>
+        <p><strong>02.</strong> Drag the chrome knob around the gauge, or drag the slider handle.</p>
+        <p><strong>03.</strong> Match Motor B to the amber TARGET marker.</p>
+        <p><strong>04.</strong> Hold it inside the tolerance until the progress bar fills.</p>
+        <p><strong>KEYS:</strong> ← → adjust, Shift = bigger steps, Home/End = limits, Space = pause.</p>
+      </div>
+      <button id="instructionsBackButton" class="primary-button full-button">BACK TO MENU</button>
     </div>
+  </div>
 
-
-    <!-- RESULT -->
-
-    <div class="game-overlay hidden" id="resultOverlay">
-
-        <div class="overlay-content small-overlay">
-
-            <div class="overlay-symbol" id="resultIcon">✦</div>
-
-            <span class="overlay-tag">MISSION REPORT</span>
-
-            <h2 id="resultTitle">MISSION COMPLETE</h2>
-
-            <p id="resultMessage">
-                Your precision challenge is complete.
-            </p>
-
-            <div class="result-score">
-                FINAL SCORE
-                <strong id="finalScore">0000</strong>
-            </div>
-
-            <button id="nextButton" class="primary-button full-button">
-                CONTINUE
-            </button>
-
-            <button id="resultMenuButton" class="secondary-button full-button">
-                MAIN MENU
-            </button>
-
-        </div>
-
+  <!-- PAUSE -->
+  <div class="game-overlay hidden" id="pauseOverlay">
+    <div class="overlay-content small-overlay">
+      <div class="overlay-symbol">Ⅱ</div>
+      <span class="overlay-tag">MISSION ON HOLD</span>
+      <h2>GAME PAUSED</h2>
+      <button id="resumeButton" class="primary-button full-button">RESUME GAME</button>
+      <button id="pauseMenuButton" class="secondary-button full-button">MAIN MENU</button>
     </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="game-overlay hidden" id="resultOverlay">
+    <div class="overlay-content small-overlay">
+      <div class="overlay-symbol" id="resultIcon">✦</div>
+      <span class="overlay-tag">MISSION REPORT</span>
+      <h2 id="resultTitle">MISSION COMPLETE</h2>
+      <p id="resultMessage">Done.</p>
+      <div class="result-score">FINAL SCORE<strong id="finalScore">0000</strong></div>
+      <button id="nextButton" class="primary-button full-button">CONTINUE</button>
+      <button id="resultMenuButton" class="secondary-button full-button">MAIN MENU</button>
+    </div>
+  </div>
 
 </div>
-
 <script src="script.js"></script>
-
 </body>
 </html>

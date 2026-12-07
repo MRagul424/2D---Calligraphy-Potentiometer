@@ -1,2122 +1,527 @@
-
 "use strict";
-
-/* =====================================================
-   G0806 - CALLIGRAPHY POTENTIOMETER
-   CHROME NEON EDITION - COMMIT 09
-===================================================== */
-
-/* 1. DOM ELEMENTS */
+/* G0806 - CALLIGRAPHY POTENTIOMETER - CHROME NEON EDITION */
 
 const $ = id => document.getElementById(id);
+const canvas = $("gameCanvas"), ctx = canvas.getContext("2d");
+const W = 1000, H = 600, CX = 500, CY = 300, TS = 220, TE = 780, TY = 420;
+canvas.width = W; canvas.height = H;
 
-const canvas = $("gameCanvas");
-if (!canvas) throw new Error("G0806: gameCanvas was not found.");
-
-const ctx = canvas.getContext("2d");
-if (!ctx) throw new Error("G0806: Canvas context is unavailable.");
-
-const W = 1000;
-const H = 600;
-
-const UI = {
-    level: $("levelDisplay"),
-    score: $("scoreDisplay"),
-    time: $("timeDisplay"),
-    accuracy: $("accuracyDisplay"),
-
-    mission: $("missionText"),
-    connection: $("connectionStatus"),
-    motorA: $("motorAStatus"),
-    motorB: $("motorBStatus"),
-    wiper: $("wiperStatus"),
-
-    precision: $("precisionMeter"),
-    precisionValue: $("precisionValue"),
-
-    voltageA: $("voltageA"),
-    voltageB: $("voltageB"),
-    targetVoltage: $("targetVoltageDisplay"),
-
-    progress: $("progressBar"),
-    progressText: $("progressText"),
-    instruction: $("instructionText"),
-
-    gameState: $("gameState"),
-    headerStatus: $("headerStatus"),
-
-    menuOverlay: $("menuOverlay"),
-    levelSelectOverlay: $("levelSelectOverlay"),
-    settingsOverlay: $("settingsOverlay"),
-    instructionsOverlay: $("instructionsOverlay"),
-    pauseOverlay: $("pauseOverlay"),
-    resultOverlay: $("resultOverlay"),
-
-    startButton: $("startButton"),
-    menuLevelButton: $("menuLevelButton"),
-    settingsButton: $("settingsButton"),
-    instructionsButton: $("instructionsButton"),
-
-    menuSoundButton: $("menuSoundButton"),
-    settingsSoundButton: $("settingsSoundButton"),
-    settingsBackButton: $("settingsBackButton"),
-    instructionsBackButton: $("instructionsBackButton"),
-
-    chooseLevelOne: $("chooseLevelOne"),
-    chooseLevelTwo: $("chooseLevelTwo"),
-    levelSelectBackButton: $("levelSelectBackButton"),
-
-    pauseButton: $("pauseButton"),
-    resumeButton: $("resumeButton"),
-    restartButton: $("restartButton"),
-    soundButton: $("soundButton"),
-    hintButton: $("hintButton"),
-
-    mainMenuButton: $("mainMenuButton"),
-    pauseMenuButton: $("pauseMenuButton"),
-
-    nextButton: $("nextButton"),
-    resultMenuButton: $("resultMenuButton"),
-
-    resultIcon: $("resultIcon"),
-    resultTitle: $("resultTitle"),
-    resultMessage: $("resultMessage"),
-    finalScore: $("finalScore"),
-
-    menuLevelInfo: $("menuLevelInfo")
+const LV = {
+  1: { time: 90, hold: 3, tol: .25, targets: [5], bonus: 10 },
+  2: { time: 75, hold: 2, tol: .18, targets: [7, 3, 8], bonus: 15 }
 };
+const KEY = "g0806_level2_unlocked";
+const C = { cyan: "#19d3ff", ice: "#5ef5ff", amber: "#ffb020", red: "#ff5a4a", green: "#4effc3", text: "#eaf6ff", muted: "#8fb0c8" };
 
-/* 2. CONFIGURATION */
+/* ---------- DOM ---------- */
+const UI = {};
+["levelDisplay","scoreDisplay","timeDisplay","accuracyDisplay","missionText","connectionStatus","motorAStatus","motorBStatus",
+"wiperStatus","precisionMeter","precisionValue","voltageA","voltageB","targetVoltageDisplay","progressBar","progressText",
+"instructionText","gameState","headerStatus","menuOverlay","levelSelectOverlay","settingsOverlay","instructionsOverlay",
+"pauseOverlay","resultOverlay","startButton","menuLevelButton","settingsButton","instructionsButton","menuSoundButton",
+"settingsSoundButton","resetProgressButton","settingsBackButton","instructionsBackButton","chooseLevelOne","chooseLevelTwo",
+"levelSelectBackButton","pauseButton","resumeButton","restartButton","soundButton","hintButton","mainMenuButton",
+"pauseMenuButton","nextButton","resultMenuButton","resultIcon","resultTitle","resultMessage","finalScore","menuLevelInfo"
+].forEach(id => UI[id] = $(id));
+const on = (el, fn) => el && el.addEventListener("click", e => { e.preventDefault(); fn(); });
 
-const COLORS = {
-    bg: "#120d1f",
-    panel: "#241a38",
-    lime: "#d6ff63",
-    purple: "#b9a4ff",
-    coral: "#ff7a90",
-    mint: "#67e8d5",
-    text: "#f4f0ff",
-    muted: "#a69bbd",
-    chrome: "#b8d5e8",
-    darkChrome: "#172b3d"
+/* ---------- Level 2 lock (saved in browser) ---------- */
+let mem = false;
+const unlocked = () => { try { return mem || localStorage.getItem(KEY) === "1"; } catch (e) { return mem; } };
+const unlock = () => { mem = true; try { localStorage.setItem(KEY, "1"); } catch (e) {} refreshLevels(); };
+const relock = () => { mem = false; try { localStorage.removeItem(KEY); } catch (e) {} selected = 1; refreshLevels(); reset(1); };
+
+/* ---------- State ---------- */
+const g = {
+  level: 1, running: false, paused: false, done: false, failed: false, score: 0, time: 90,
+  pos: .2, vA: 8, vB: 2, target: 5, stage: 0, stable: 0, adj: false, acc: 0, reached: false,
+  sound: true, t: 0, last: 0, parts: [], amb: [], flash: 0, err: 0, hint: 0, banner: "", bl: 0, rotA: 0, rotB: 0
 };
+let selected = 1, drag = null, actx = null;
 
-const MECHANICS = {
-    supplyVoltage: 10,
-    trackStart: 320,
-    trackEnd: 680,
-    soundCooldown: 450
-};
+/* ---------- Circuit traces (left side, mirrored for right) ---------- */
+const TR = [
+  [[0,90],[120,90],[170,140],[320,140]], [[0,200],[90,200],[140,250],[230,250]],
+  [[0,330],[110,330],[160,380],[200,380]], [[0,450],[70,450],[110,490],[110,560]]
+];
+const TRACES = [];
+TR.forEach(t => { TRACES.push(t); TRACES.push(t.map(([x, y]) => [W - x, y])); });
+TRACES.forEach(t => { t.len = 0; for (let i = 1; i < t.length; i++) t.len += Math.hypot(t[i][0]-t[i-1][0], t[i][1]-t[i-1][1]); });
+function along(t, f) {
+  let d = f * t.len;
+  for (let i = 1; i < t.length; i++) {
+    const a = t[i-1], b = t[i], l = Math.hypot(b[0]-a[0], b[1]-a[1]);
+    if (d <= l) return [a[0] + (b[0]-a[0]) * d / l, a[1] + (b[1]-a[1]) * d / l];
+    d -= l;
+  }
+  return t[t.length-1];
+}
+for (let i = 0; i < 40; i++) g.amb.push({ x: Math.random()*W, y: Math.random()*H, s: 1 + Math.random()*2, v: .2 + Math.random()*.5, p: Math.random()*6.28 });
 
-const LEVEL_ONE = {
-    targetVoltage: 5,
-    tolerance: 0.25,
-    duration: 90,
-    holdDuration: 3,
-    completionScore: 1000,
-    timeBonusPerSecond: 10,
-    precisionBonus: 5
-};
+/* ---------- Canvas helpers ---------- */
+function rr(x, y, w, h, r, f, s, lw = 1.5) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (f) { ctx.fillStyle = f; ctx.fill(); }
+  if (s) { ctx.strokeStyle = s; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function txt(t, x, y, size, color, font = "Rajdhani", align = "center") {
+  ctx.fillStyle = color; ctx.font = `700 ${size}px "${font}", sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(t, x, y);
+}
+function line(x1, y1, x2, y2, color, w = 2) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+}
+function circ(x, y, r, f, s, lw = 2) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (f) { ctx.fillStyle = f; ctx.fill(); }
+  if (s) { ctx.strokeStyle = s; ctx.lineWidth = lw; ctx.stroke(); }
+}
 
-const LEVEL_TWO = {
-    duration: 75,
-    holdDuration: 2,
-    tolerance: 0.18,
-    stageScore: 500,
-    timeBonusPerSecond: 15,
-    precisionBonus: 8,
-    stages: [
-        { targetVoltage: 7, label: "STAGE 1 - HIGH OUTPUT" },
-        { targetVoltage: 3, label: "STAGE 2 - LOW OUTPUT" },
-        { targetVoltage: 8, label: "STAGE 3 - PRECISION PEAK" }
-    ]
-};
+/* ---------- Drawing ---------- */
+function drawBackground() {
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#04101f"); bg.addColorStop(.5, "#071c33"); bg.addColorStop(1, "#020812");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(25,211,255,.06)"; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) line(x, 0, x, H, "rgba(25,211,255,.06)", 1);
+  for (let y = 0; y < H; y += 40) line(0, y, W, y, "rgba(25,211,255,.06)", 1);
 
-const UNLOCK_KEY = "g0806_level2_unlocked";
-
-/* 3. GAME STATE */
-
-const game = {
-    running: false,
-    paused: false,
-
-    level: 1,
-    score: 0,
-
-    timeRemaining: LEVEL_ONE.duration,
-
-    voltageA: 8,
-    voltageB: 2,
-    targetVoltage: 5,
-
-    accuracy: 0,
-    stableTime: 0,
-
-    wiperPosition: 0.2,
-
-    sound: true,
-    hasAdjusted: false,
-
-    levelComplete: false,
-    levelFailed: false,
-
-    levelTwoStage: 0,
-    levelTwoCompletedStages: 0,
-
-    particles: [],
-    ambientParticles: [],
-
-    animationTime: 0,
-    lastFrame: 0,
-
-    voltagePulse: 0,
-    collisionFlash: 0,
-    lastErrorSound: 0,
-
-    rotorAngleA: 0,
-    rotorAngleB: 0,
-
-    successAnimation: 0,
-    stageFlash: 0
-};
-
-let selectedLevel = 1;
-let isDragging = false;
-let audioContext = null;
-let engineStarted = false;
-
-function isLevelTwoUnlocked() {
-    try {
-        return localStorage.getItem(UNLOCK_KEY) === "yes";
-    } catch (_) {
-        return false;
+  TRACES.forEach((t, i) => {
+    ctx.beginPath(); ctx.moveTo(t[0][0], t[0][1]);
+    for (let k = 1; k < t.length; k++) ctx.lineTo(t[k][0], t[k][1]);
+    ctx.strokeStyle = "rgba(25,211,255,.3)"; ctx.lineWidth = 2; ctx.stroke();
+    const e = t[t.length-1]; circ(e[0], e[1], 5, "#031322", C.cyan, 2);
+    for (let k = 0; k < 2; k++) {
+      const p = along(t, ((g.t * .00035) + k * .5 + i * .13) % 1);
+      ctx.save(); ctx.shadowColor = C.ice; ctx.shadowBlur = 12; circ(p[0], p[1], 3, C.ice); ctx.restore();
     }
+  });
+
+  g.amb.forEach(p => {
+    p.y -= p.v * .5; p.x += Math.sin(g.t * .001 + p.p) * .2;
+    if (p.y < 20) { p.y = H - 20; p.x = Math.random() * W; }
+    ctx.globalAlpha = .2 + (Math.sin(g.t * .002 + p.p) + 1) * .2; circ(p.x, p.y, p.s, C.ice); ctx.globalAlpha = 1;
+  });
+
+  // chamfered neon frame
+  ctx.save(); ctx.shadowColor = C.cyan; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.moveTo(40,14); ctx.lineTo(960,14); ctx.lineTo(986,40); ctx.lineTo(986,560);
+  ctx.lineTo(960,586); ctx.lineTo(40,586); ctx.lineTo(14,560); ctx.lineTo(14,40); ctx.closePath();
+  ctx.strokeStyle = "rgba(25,211,255,.8)"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+  ctx.strokeStyle = C.amber; ctx.lineWidth = 3;
+  [[14,70,14,40,40,14,70,14],[930,14,960,14,986,40,986,70],[14,530,14,560,40,586,70,586],[930,586,960,586,986,560,986,530]].forEach(p => {
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.lineTo(p[6], p[7]); ctx.stroke();
+  });
 }
 
-function unlockLevelTwo() {
-    try {
-        localStorage.setItem(UNLOCK_KEY, "yes");
-    } catch (_) {
-        console.warn("Could not save Level 2 unlock status.");
-    }
-    updateLevelSelection();
+function drawTitle() {
+  txt("THE ART OF PRECISION", CX, 40, 20, C.cyan, "Orbitron");
+  const sx = 380 + (g.t * .15) % 240;
+  line(380, 60, 620, 60, "rgba(25,211,255,.35)", 1.5);
+  ctx.save(); ctx.shadowColor = C.amber; ctx.shadowBlur = 10; line(sx, 60, sx + 22, 60, C.amber, 3); ctx.restore();
 }
 
-/* 4. VISUAL POLISH */
+function drawGauge() {
+  const L = LV[g.level], N = 24, hintPulse = g.hint > 0 ? (Math.sin(g.t * .012) + 1) / 2 : 0;
+  ctx.lineCap = "butt";
+  for (let i = 0; i < N; i++) {
+    const lit = (i + .5) / N <= g.pos, a0 = Math.PI + i / N * Math.PI, a1 = Math.PI + (i + 1) / N * Math.PI - .02;
+    const col = `hsl(${205 - i / (N - 1) * 205},95%,${lit ? 55 : 28}%)`;
+    ctx.save(); ctx.globalAlpha = lit ? 1 : .3;
+    if (lit) { ctx.shadowColor = col; ctx.shadowBlur = 14; }
+    ctx.beginPath(); ctx.arc(CX, CY, 150, a0, a1); ctx.lineWidth = 32; ctx.strokeStyle = col; ctx.stroke(); ctx.restore();
+  }
+  ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(CX, CY, 172, Math.PI, Math.PI * 2); ctx.strokeStyle = "rgba(25,211,255,.55)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(CX, CY, 128, Math.PI, Math.PI * 2); ctx.strokeStyle = "rgba(25,211,255,.3)"; ctx.lineWidth = 1.5; ctx.stroke();
 
-function installVisualPolish() {
-    const style = document.createElement("style");
-
-    style.textContent = `
-        .brand-icon {
-            overflow: hidden;
-            background: transparent !important;
-            border: 1px solid rgba(214,255,99,.45);
-            box-shadow: 0 0 22px rgba(214,255,99,.18);
-        }
-
-        .brand-icon img {
-            width: 100%;
-            height: 100%;
-            display: block;
-            object-fit: contain;
-            padding: 4px;
-            border-radius: inherit;
-            background: #100b1c;
-        }
-
-        .menu-emblem {
-            width: 190px;
-            height: 110px;
-            margin: 0 auto 12px;
-            display: grid;
-            place-items: center;
-            overflow: hidden;
-            background: rgba(10,8,20,.65);
-            border: 1px solid rgba(185,164,255,.35);
-            border-radius: 16px;
-            box-shadow: 0 0 28px rgba(185,164,255,.12);
-        }
-
-        .menu-emblem img {
-            width: 100%;
-            height: 100%;
-            padding: 10px;
-            object-fit: contain;
-            display: block;
-        }
-
-        .level-choice:disabled {
-            opacity: .48;
-            cursor: not-allowed;
-            filter: grayscale(.6);
-            border-color: rgba(255,255,255,.12);
-        }
-
-        .level-choice:disabled .level-arrow {
-            color: #ff7a90;
-        }
-
-        .level-choice.unlocked {
-            border-color: rgba(103,232,213,.5);
-        }
-
-        .level-choice.unlocked .level-arrow {
-            color: #67e8d5;
-        }
-
-        .game-state.running {
-            animation: g0806StatePulse 1.8s infinite;
-        }
-
-        .game-state.error {
-            animation: g0806ErrorPulse .8s infinite;
-        }
-
-        @keyframes g0806StatePulse {
-            50% { box-shadow: 0 0 15px rgba(103,232,213,.25); }
-        }
-
-        @keyframes g0806ErrorPulse {
-            50% { box-shadow: 0 0 18px rgba(255,122,144,.35); }
-        }
-
-        .menu-emblem img,
-        .brand-icon img {
-            transition: transform .35s ease;
-        }
-
-        .menu-emblem:hover img {
-            transform: scale(1.06);
-        }
-
-        #instructionText {
-            transition: opacity .2s ease;
-        }
-    `;
-
-    document.head.appendChild(style);
+  // target marker + tolerance band
+  const ta = Math.PI + g.target / 10 * Math.PI, tol = L.tol / 10 * Math.PI, tc = g.reached ? C.green : C.amber;
+  ctx.save(); ctx.shadowColor = tc; ctx.shadowBlur = 10 + hintPulse * 20;
+  ctx.beginPath(); ctx.arc(CX, CY, 182, ta - Math.max(tol, .03), ta + Math.max(tol, .03)); ctx.lineWidth = 8; ctx.strokeStyle = tc; ctx.stroke();
+  line(CX + Math.cos(ta) * 122, CY + Math.sin(ta) * 122, CX + Math.cos(ta) * 190, CY + Math.sin(ta) * 190, tc, 3);
+  ctx.restore();
+  txt(g.target.toFixed(1) + " V", CX + Math.cos(ta) * 212, CY + Math.sin(ta) * 212, 15, tc, "Orbitron");
+  if (hintPulse) { ctx.globalAlpha = hintPulse * .8; circ(CX + Math.cos(ta) * 150, CY + Math.sin(ta) * 150, 22 + hintPulse * 10, null, C.amber, 3); ctx.globalAlpha = 1; }
+  txt("0 V", CX - 150, CY + 20, 12, C.muted, "Orbitron"); txt("10 V", CX + 150, CY + 20, 12, C.muted, "Orbitron");
 }
 
-/* 5. LEVEL SELECT UI */
-
-function updateLevelSelection() {
-    const unlocked = isLevelTwoUnlocked();
-
-    if (UI.chooseLevelOne) {
-        UI.chooseLevelOne.disabled = false;
-
-        const label = UI.chooseLevelOne.querySelector("strong");
-        if (label) label.textContent = "LEVEL 1";
-
-        const small = UI.chooseLevelOne.querySelector("small");
-        if (small) small.textContent = "Precision Training / 90 Seconds";
-    }
-
-    if (UI.chooseLevelTwo) {
-        UI.chooseLevelTwo.disabled = !unlocked;
-
-        UI.chooseLevelTwo.classList.toggle("unlocked", unlocked);
-
-        const label = UI.chooseLevelTwo.querySelector("strong");
-        if (label) label.textContent = "LEVEL 2";
-
-        const small = UI.chooseLevelTwo.querySelector("small");
-        if (small) {
-            small.textContent = unlocked
-                ? "Master Control / Three Stages / 75 Seconds"
-                : "LOCKED / Complete Level 1 to unlock";
-        }
-
-        const arrow = UI.chooseLevelTwo.querySelector(".level-arrow");
-        if (arrow) arrow.textContent = unlocked ? "→" : "🔒";
-    }
+function drawKnob() {
+  const ang = Math.PI + g.pos * Math.PI;
+  ctx.save(); ctx.translate(CX, CY);
+  if (g.reached) { ctx.shadowColor = C.green; ctx.shadowBlur = 24 + Math.sin(g.t * .008) * 10; }
+  circ(0, 0, 80, "#07131f", g.reached ? C.green : C.cyan, 3); ctx.shadowBlur = 0;
+  ctx.save(); ctx.rotate(ang);
+  for (let i = 0; i < 28; i++) { ctx.rotate(Math.PI * 2 / 28); rr(-2.5, -73, 5, 12, 2, i % 2 ? "#cfe3f1" : "#4a6379"); }
+  ctx.restore();
+  const body = ctx.createRadialGradient(-18, -22, 4, 0, 0, 62);
+  body.addColorStop(0, "#ffffff"); body.addColorStop(.35, "#b9ccd9"); body.addColorStop(.75, "#4b6479"); body.addColorStop(1, "#14202c");
+  circ(0, 0, 62, body, "#d7f7ff", 2);
+  ctx.save(); ctx.rotate(ang);
+  const cap = ctx.createRadialGradient(-10, -12, 2, 0, 0, 48);
+  cap.addColorStop(0, "#e8f3fa"); cap.addColorStop(1, "#1a2b3b");
+  circ(0, 0, 48, cap, "rgba(255,255,255,.5)", 1.5);
+  line(30, 0, 56, 0, C.cyan, 5); ctx.restore();
+  txt(g.vB.toFixed(2), 0, -4, 17, "#06121d", "Orbitron"); txt("VOLTS", 0, 14, 9, "#06121d", "Orbitron");
+  ctx.restore();
 }
 
-/* 6. GAME STATE DISPLAY */
-
-function setGameState(label, className = "") {
-    if (UI.gameState) {
-        UI.gameState.textContent = label;
-        UI.gameState.classList.remove("running", "paused", "error");
-
-        if (className) {
-            UI.gameState.classList.add(className);
-        }
-    }
-
-    if (UI.headerStatus) {
-        const labels = {
-            "RUNNING": "MISSION ACTIVE",
-            "PAUSED": "MISSION PAUSED",
-            "MISSION FAILED": "MISSION FAILED",
-            "LEVEL COMPLETE": "MISSION COMPLETE",
-            "MASTER CONTROL COMPLETE": "MISSION COMPLETE",
-            "STANDBY": "SYSTEM READY"
-        };
-
-        UI.headerStatus.textContent =
-            labels[label] || label;
-    }
+function drawTrack() {
+  const x = TS + g.pos * (TE - TS);
+  rr(TS - 12, TY - 11, TE - TS + 24, 22, 11, "#030a14", C.cyan, 2);
+  const gr = ctx.createLinearGradient(TS, 0, TE, 0);
+  gr.addColorStop(0, "#0a8bff"); gr.addColorStop(.5, C.ice); gr.addColorStop(1, C.red);
+  rr(TS, TY - 4, TE - TS, 8, 4, gr);
+  rr(TS, TY - 4, x - TS, 8, 4, "rgba(255,255,255,.35)");
+  for (let i = 0; i <= 10; i++) {
+    const tx = TS + (TE - TS) * i / 10;
+    line(tx, TY + 15, tx, TY + (i % 5 ? 22 : 28), C.cyan, 1.5);
+    if (i % 2 === 0) txt(i * 10 + "%", tx, TY + 40, 12, C.muted, "Rajdhani");
+  }
+  const pulse = (Math.sin(g.t * .006) + 1) / 2;
+  ctx.save(); ctx.shadowColor = C.amber; ctx.shadowBlur = 10 + pulse * 12;
+  const hg = ctx.createRadialGradient(x - 4, TY - 5, 2, x, TY, 14);
+  hg.addColorStop(0, "#fff"); hg.addColorStop(.5, "#b9ccd9"); hg.addColorStop(1, "#3b5367");
+  circ(x, TY, 13, hg, C.amber, 2.5); ctx.restore();
+  rr(x - 26, TY - 44, 52, 22, 6, "#07203a", C.amber, 1.5);
+  txt(Math.round(g.pos * 100) + "%", x, TY - 33, 13, C.amber, "Orbitron");
 }
 
-/* 7. CANVAS HELPERS */
-
-function initializeCanvas() {
-    canvas.width = W;
-    canvas.height = H;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+function drawWires() {
+  const wires = [[[TS - 12, TY], [150, TY], [150, 480]], [[TE + 12, TY], [850, TY], [850, 480]]];
+  wires.forEach((w, i) => {
+    ctx.beginPath(); ctx.moveTo(...w[0]); w.slice(1).forEach(p => ctx.lineTo(...p)); ctx.strokeStyle = "rgba(25,211,255,.55)"; ctx.lineWidth = 4; ctx.stroke();
+    w.len = 0; for (let k = 1; k < w.length; k++) w.len += Math.hypot(w[k][0]-w[k-1][0], w[k][1]-w[k-1][1]);
+    const p = along(w, (g.t * .0006 * (i ? 1 + g.pos : 2 - g.pos)) % 1); ctx.save(); ctx.shadowColor = C.amber; ctx.shadowBlur = 12; circ(p[0], p[1], 4, C.amber); ctx.restore();
+  });
 }
 
-function roundedRect(x, y, w, h, r, fill, stroke) {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-
-    if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill();
-    }
-
-    if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-    }
+function drawMotor(cx, cy, label, v, color, rot) {
+  const on = v > .1, pulse = (Math.sin(g.t * .005) + 1) / 2;
+  ctx.save(); ctx.shadowColor = on ? color : "#334"; ctx.shadowBlur = on ? 10 + pulse * 10 : 3;
+  const sh = ctx.createLinearGradient(cx - 95, cy - 35, cx + 95, cy + 35);
+  sh.addColorStop(0, "#0a1826"); sh.addColorStop(.25, "#9db6c8"); sh.addColorStop(.5, "#1d3347"); sh.addColorStop(.8, "#587990"); sh.addColorStop(1, "#0a1826");
+  rr(cx - 95, cy - 35, 190, 70, 12, sh, "#bfe6f7"); ctx.restore();
+  rr(cx - 86, cy - 27, 172, 54, 8, "#030a13", "rgba(150,220,255,.5)");
+  circ(cx - 55, cy, 24, "#07111d", "#b6d5e8");
+  ctx.save(); ctx.translate(cx - 55, cy); ctx.rotate(rot);
+  for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(6, -20); ctx.lineTo(-6, -20); ctx.closePath(); ctx.fillStyle = on ? color : "#6b7a89"; ctx.fill(); }
+  ctx.restore();
+  circ(cx - 55, cy, 6, "#d7f7ff", "#fff");
+  txt(label, cx + 25, cy - 12, 11, "#d9f6ff", "Orbitron");
+  txt(v.toFixed(2) + " V", cx + 25, cy + 12, 17, color, "Orbitron");
+  circ(cx + 78, cy - 19, 4, on ? C.green : "#66717d", "#d8fff4", 1);
 }
-
-function drawText(
-    text,
-    x,
-    y,
-    size = 16,
-    color = COLORS.text,
-    align = "center",
-    font = "DM Sans"
-) {
-    ctx.fillStyle = color;
-    ctx.font = `700 ${size}px "${font}"`;
-    ctx.textAlign = align;
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, x, y);
-}
-
-function drawLine(x1, y1, x2, y2, color, width = 2) {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
-}
-
-function drawCircle(x, y, radius, fill, stroke) {
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = fill;
-    ctx.fill();
-
-    if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-    }
-}
-
-/* 8. BACKGROUND AND ANIMATED DETAILS */
-
-function initializeAmbientParticles() {
-    game.ambientParticles = [];
-
-    for (let i = 0; i < 45; i++) {
-        game.ambientParticles.push({
-            x: Math.random() * W,
-            y: Math.random() * H,
-            size: 1 + Math.random() * 2,
-            speed: 0.15 + Math.random() * 0.5,
-            phase: Math.random() * Math.PI * 2
-        });
-    }
-}
-
-function drawAmbientParticles(delta) {
-    game.ambientParticles.forEach(p => {
-        if (!game.paused) {
-            p.y -= p.speed * Math.min(delta, 50) * 0.035;
-            p.x += Math.sin(game.animationTime * 0.0007 + p.phase) * 0.15;
-        }
-
-        if (p.y < 25) {
-            p.y = H - 25;
-            p.x = Math.random() * W;
-        }
-
-        const alpha = 0.15 + (
-            (Math.sin(game.animationTime * 0.002 + p.phase) + 1) * 0.18
-        );
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        drawCircle(p.x, p.y, p.size, COLORS.mint);
-        ctx.restore();
-    });
-}
-
-function drawBackground(delta = 16) {
-    const gradient = ctx.createLinearGradient(0, 0, W, H);
-
-    gradient.addColorStop(0, "#302047");
-    gradient.addColorStop(.48, "#1c1530");
-    gradient.addColorStop(1, "#100b1c");
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.strokeStyle = "rgba(185,164,255,.065)";
-    ctx.lineWidth = 1;
-
-    for (let x = 0; x < W; x += 40) {
-        drawLine(x, 0, x, H, "rgba(185,164,255,.065)");
-    }
-
-    for (let y = 0; y < H; y += 40) {
-        drawLine(0, y, W, y, "rgba(185,164,255,.065)");
-    }
-
-    drawAmbientParticles(delta);
-
-    roundedRect(
-        15, 15, W - 30, H - 30, 15,
-        null, "rgba(185,164,255,.55)"
-    );
-
-    roundedRect(
-        23, 23, W - 46, H - 46, 10,
-        null, "rgba(214,255,99,.16)"
-    );
-}
-
-function drawDecorations() {
-    [[40,40],[960,40],[40,560],[960,560]].forEach(([x,y]) => {
-        drawCircle(x, y, 6, COLORS.lime);
-        drawCircle(x, y, 2, "#ffffff");
-    });
-
-    const sweep = (game.animationTime * .00035) % (Math.PI * 2);
-
-    ctx.save();
-    ctx.translate(500, 300);
-    ctx.rotate(sweep);
-    ctx.globalAlpha = .12;
-    drawLine(-430, 0, 430, 0, COLORS.mint, 2);
-    ctx.restore();
-
-    ctx.save();
-    ctx.globalAlpha = .5;
-    ctx.strokeStyle = COLORS.purple;
-    ctx.lineWidth = 2;
-
-    ctx.beginPath();
-    ctx.moveTo(100,180);
-    ctx.bezierCurveTo(150,130,190,220,130,245);
-    ctx.bezierCurveTo(90,255,110,190,150,200);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(900,180);
-    ctx.bezierCurveTo(850,130,810,220,870,245);
-    ctx.bezierCurveTo(910,255,890,190,850,200);
-    ctx.stroke();
-
-    ctx.restore();
-}
-
-/* 9. CHAMBER */
-
-function drawChamberHeader() {
-    drawText(
-        "THE ART OF PRECISION",
-        500, 88, 27, COLORS.lime,
-        "center", "Barlow Condensed"
-    );
-
-    drawText(
-        "CALLIGRAPHY ENGINEERING CHAMBER",
-        500, 120, 12, COLORS.purple,
-        "center", "Space Grotesk"
-    );
-
-    drawLine(290,145,710,145,COLORS.purple,1.5);
-
-    const scanX = 300 + ((game.animationTime * .12) % 400);
-
-    ctx.save();
-    ctx.globalAlpha = .35;
-    drawLine(scanX, 145, scanX + 25, 145, COLORS.mint, 3);
-    ctx.restore();
-}
-
-function drawPotentiometerHousing() {
-    const glow = .5 + Math.sin(game.animationTime * .002) * .5;
-
-    ctx.save();
-    ctx.shadowColor = COLORS.purple;
-    ctx.shadowBlur = 8 + glow * 8;
-
-    roundedRect(
-        215,175,570,205,16,
-        "#392a50", COLORS.purple
-    );
-
-    ctx.restore();
-
-    roundedRect(
-        230,190,540,175,11,
-        "#171025","rgba(185,164,255,.45)"
-    );
-
-    drawText(
-        "PRECISION POTENTIOMETER",
-        500,215,16,COLORS.lime,
-        "center","Space Grotesk"
-    );
-
-    drawText(
-        "VARIABLE RESISTANCE CONTROL",
-        500,240,11,COLORS.muted,
-        "center","DM Sans"
-    );
-}
-
-/* 10. TRACK AND WIPER */
-
-function drawResistiveTrack() {
-    const startX = MECHANICS.trackStart;
-    const endX = MECHANICS.trackEnd;
-    const y = 300;
-
-    roundedRect(
-        startX,y-14,endX-startX,28,7,
-        "#0c0815",COLORS.purple
-    );
-
-    const gradient = ctx.createLinearGradient(startX,0,endX,0);
-    gradient.addColorStop(0,COLORS.coral);
-    gradient.addColorStop(.5,COLORS.lime);
-    gradient.addColorStop(1,COLORS.mint);
-
-    roundedRect(
-        startX+8,y-5,endX-startX-16,10,4,
-        gradient
-    );
-
-    for (let i = 0; i <= 10; i++) {
-        const x = startX + (endX-startX)*i/10;
-
-        drawLine(
-            x,y+18,x,y+(i%5===0?31:24),
-            COLORS.purple,1.5
-        );
-
-        if (i%2===0) {
-            drawText(`${i*10}%`,x,y+45,10,COLORS.muted);
-        }
-    }
-
-    drawText(
-        "RESISTIVE ELEMENT",
-        500,375,10,COLORS.purple,
-        "center","Space Grotesk"
-    );
-}
-
-function drawWiper() {
-    const x = MECHANICS.trackStart +
-        game.wiperPosition *
-        (MECHANICS.trackEnd-MECHANICS.trackStart);
-
-    const pulse = .5 + Math.sin(game.animationTime*.005)*.5;
-
-    ctx.save();
-    ctx.shadowColor = COLORS.lime;
-    ctx.shadowBlur = 10 + pulse*10;
-
-    drawLine(x,265,x,286,COLORS.lime,5);
-    drawCircle(x,300,10,COLORS.lime,"#ffffff");
-
-    ctx.restore();
-
-    drawCircle(x,300,3,"#ffffff");
-
-    roundedRect(
-        x-36,253,72,23,5,
-        "#302348",COLORS.lime
-    );
-
-    drawText(
-        `${Math.round(game.wiperPosition*100)}%`,
-        x,265,10,COLORS.lime,
-        "center","Space Grotesk"
-    );
-
-    ctx.save();
-    ctx.globalAlpha = .25 + pulse*.35;
-    drawCircle(x,300,18+ pulse*5,null,COLORS.lime);
-    ctx.restore();
-}
-
-/* 11. CONNECTIONS */
-
-function drawConnections() {
-    drawLine(320,300,280,300,COLORS.purple,4);
-    drawLine(280,300,280,425,COLORS.purple,4);
-
-    drawLine(680,300,720,300,COLORS.purple,4);
-    drawLine(720,300,720,425,COLORS.purple,4);
-
-    drawLine(500,310,500,425,COLORS.purple,4);
-
-    [[280,425],[500,425],[720,425]].forEach(([x,y]) => {
-        drawCircle(x,y,6,COLORS.lime);
-    });
-
-    const flow = (game.animationTime*.08)%1;
-
-    ctx.save();
-    ctx.globalAlpha = .8;
-    drawCircle(280,300+125*flow,3,COLORS.mint);
-    drawCircle(720,425-125*flow,3,COLORS.mint);
-    ctx.restore();
-}
-
-/* 12. REALISTIC MOTOR */
-
-function drawMotor(x,y,label,voltage,color,rotorAngle) {
-    ctx.save();
-
-    const active = voltage > .1;
-    const pulse = .5 + Math.sin(game.animationTime*.004)*.5;
-
-    // Outer metallic motor shell
-    const shell = ctx.createLinearGradient(
-        x-100,y-50,x+100,y+50
-    );
-
-    shell.addColorStop(0,"#071321");
-    shell.addColorStop(.16,"#8da8bc");
-    shell.addColorStop(.28,"#263d52");
-    shell.addColorStop(.48,"#0c1b2a");
-    shell.addColorStop(.72,"#506d83");
-    shell.addColorStop(1,"#071321");
-
-    ctx.shadowColor = active ? color : "#526477";
-    ctx.shadowBlur = active ? 12+pulse*8 : 4;
-
-    roundedRect(
-        x-96,y-43,192,86,13,
-        shell,"#a9d8ee"
-    );
-
-    ctx.shadowBlur = 0;
-
-    const face = ctx.createLinearGradient(
-        x-85,y-35,x+85,y+35
-    );
-
-    face.addColorStop(0,"#18364d");
-    face.addColorStop(.5,"#030a13");
-    face.addColorStop(1,"#25455d");
-
-    roundedRect(
-        x-86,y-34,172,68,9,
-        face,"rgba(150,220,255,.65)"
-    );
-
-    // Cooling fins
-    for (let i=-4;i<=4;i++) {
-        const fx=x+i*10;
-
-        drawLine(
-            fx,y-29,fx,y+28,
-            "rgba(170,205,225,.7)",2
-        );
-
-        drawLine(
-            fx+3,y-28,fx+3,y+27,
-            "rgba(0,0,0,.8)",2
-        );
-    }
-
-    // Rotor housing
-    drawCircle(x-56,y,26,"#07111d","#b6d5e8");
-    drawCircle(x-56,y,21,"#263e54","#d7f7ff");
-    drawCircle(x-56,y,15,"#0a1725",color);
-
-    // Rotating rotor blades
-    ctx.save();
-    ctx.translate(x-56,y);
-    ctx.rotate(rotorAngle);
-
-    for (let i=0;i<6;i++) {
-        ctx.rotate(Math.PI/3);
-
-        ctx.beginPath();
-        ctx.moveTo(0,-3);
-        ctx.lineTo(4,-17);
-        ctx.lineTo(-4,-17);
-        ctx.closePath();
-
-        ctx.fillStyle = active ? color : "#718091";
-        ctx.fill();
-    }
-
-    ctx.restore();
-
-    drawCircle(x-56,y,7,"#d7f7ff","#ffffff");
-    drawCircle(x-56,y,3,color);
-
-    // Mounting bolts
-    [[-82,-29],[-30,-29],[-82,29],[-30,29]].forEach(([dx,dy]) => {
-        drawCircle(x+dx,y+dy,3.2,"#d7e6f0","#52748d");
-        drawLine(x+dx-1.5,y+dy,x+dx+1.5,y+dy,"#35516a",1);
-    });
-
-    // Motor text
-    drawText(
-        label,x+27,y-8,10,
-        "#d9f6ff","center","Orbitron"
-    );
-
-    drawText(
-        voltage.toFixed(2)+" V",
-        x+27,y+16,16,
-        color,"center","Orbitron"
-    );
-
-    // Status light
-    drawCircle(
-        x+78,y-21,4,
-        active ? "#4effc3" : "#66717d",
-        "#d8fff4"
-    );
-
-    // Animated motor vibration rings
-    if (active) {
-        ctx.globalAlpha = .18 + pulse*.15;
-        drawCircle(x-56,y,31+pulse*4,null,color);
-    }
-
-    ctx.restore();
-}
-
-function drawMotors() {
-    drawMotor(
-        280,475,"MOTOR A",
-        game.voltageA,COLORS.purple,
-        game.rotorAngleA
-    );
-
-    drawMotor(
-        720,475,"MOTOR B",
-        game.voltageB,COLORS.mint,
-        game.rotorAngleB
-    );
-}
-
-/* 13. TARGET DISPLAY */
 
 function drawTarget() {
-    const pulse = .5 + Math.sin(game.animationTime*.004)*.5;
-
-    ctx.save();
-    ctx.shadowColor = COLORS.lime;
-    ctx.shadowBlur = 5+pulse*9;
-
-    roundedRect(
-        390,410,220,72,10,
-        "#302348",COLORS.lime
-    );
-
-    ctx.restore();
-
-    drawText(
-        "TARGET VOLTAGE",
-        500,431,10,COLORS.purple,
-        "center","Space Grotesk"
-    );
-
-    drawText(
-        game.targetVoltage.toFixed(2)+" V",
-        500,458,22,COLORS.lime,
-        "center","Space Grotesk"
-    );
-}
-
-/* 14. PARTICLES */
-
-function createParticles(x,y,amount=8,color=COLORS.lime) {
-    for (let i=0;i<amount;i++) {
-        const angle=Math.random()*Math.PI*2;
-        const speed=.4+Math.random()*2;
-
-        game.particles.push({
-            x,y,
-            vx:Math.cos(angle)*speed,
-            vy:Math.sin(angle)*speed,
-            life:700+Math.random()*500,
-            maxLife:1200,
-            size:2+Math.random()*3,
-            color
-        });
-    }
-}
-
-function updateParticles(delta) {
-    game.particles=game.particles.filter(p=>{
-        p.x+=p.vx*delta*.06;
-        p.y+=p.vy*delta*.06;
-        p.life-=delta;
-        return p.life>0;
-    });
+  const pulse = (Math.sin(g.t * .004) + 1) / 2, col = g.reached ? C.green : C.amber;
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 6 + pulse * 12;
+  rr(400, 482, 200, 66, 10, "#07203a", col, 2); ctx.restore();
+  txt("TARGET VOLTAGE", CX, 500, 11, C.ice, "Orbitron");
+  txt(g.target.toFixed(2) + " V", CX, 527, 22, col, "Orbitron");
 }
 
 function drawParticles() {
-    game.particles.forEach(p=>{
-        ctx.save();
-        ctx.globalAlpha=Math.max(0,p.life/p.maxLife);
-        drawCircle(p.x,p.y,p.size,p.color);
-        ctx.restore();
-    });
+  g.parts.forEach(p => { ctx.globalAlpha = Math.max(0, p.life / p.max); circ(p.x, p.y, p.s, p.c); });
+  ctx.globalAlpha = 1;
 }
 
-/* 15. COMPLETE RENDERER */
-
-function renderGame(delta=16) {
-    try {
-        ctx.clearRect(0,0,W,H);
-
-        drawBackground(delta);
-        drawDecorations();
-        drawChamberHeader();
-        drawPotentiometerHousing();
-        drawConnections();
-        drawResistiveTrack();
-        drawWiper();
-        drawMotors();
-        drawTarget();
-        drawParticles();
-
-        if (game.collisionFlash>0) {
-            ctx.fillStyle=
-                `rgba(255,122,144,${game.collisionFlash*.12})`;
-
-            ctx.fillRect(50,50,900,500);
-        }
-
-        if (game.successAnimation>0) {
-            ctx.save();
-            ctx.globalAlpha=game.successAnimation*.12;
-            ctx.fillStyle=COLORS.lime;
-            ctx.fillRect(50,50,900,500);
-            ctx.restore();
-        }
-
-        drawLine(
-            130,540,870,540,
-            "rgba(185,164,255,.35)",1
-        );
-
-        drawText(
-            "PRECISION / BALANCE / CONTROL",
-            500,555,11,COLORS.purple,
-            "center","Space Grotesk"
-        );
-
-    } catch(error) {
-        console.error("G0806 canvas render error:",error);
-        setGameState("DISPLAY WARNING","error");
-    }
+function drawOverlayFx() {
+  if (g.err > 0) { ctx.fillStyle = `rgba(255,90,74,${g.err * .1})`; ctx.fillRect(0, 0, W, H); }
+  if (g.flash > 0) { ctx.fillStyle = `rgba(78,255,195,${g.flash * .14})`; ctx.fillRect(0, 0, W, H); }
+  if (g.bl > 0) {
+    const a = Math.min(1, g.bl / 400);
+    ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = C.amber; ctx.shadowBlur = 20;
+    rr(CX - 190, 82, 380, 38, 10, "rgba(3,16,30,.92)", C.amber, 2); txt(g.banner, CX, 101, 17, C.amber, "Orbitron"); ctx.restore();
+  }
 }
 
-/* 16. VOLTAGE AND PRECISION */
-
-function calculateVoltage() {
-    game.wiperPosition=Math.max(
-        0,Math.min(1,game.wiperPosition)
-    );
-
-    game.voltageB=
-        MECHANICS.supplyVoltage*game.wiperPosition;
-
-    game.voltageA=
-        MECHANICS.supplyVoltage-game.voltageB;
+function render() {
+  try {
+    ctx.clearRect(0, 0, W, H);
+    drawBackground(); drawTitle(); drawGauge(); drawWires(); drawTrack(); drawKnob();
+    drawMotor(220, 515, "MOTOR A", g.vA, "#8fb7ff", g.rotA); drawMotor(780, 515, "MOTOR B", g.vB, C.ice, g.rotB);
+    drawTarget(); drawParticles(); drawOverlayFx();
+    txt("PRECISION / BALANCE / CONTROL", CX, 570, 11, C.muted, "Orbitron");
+  } catch (e) { console.error("Render error", e); }
 }
 
-function calculatePrecision() {
-    const difference=Math.abs(
-        game.voltageB-game.targetVoltage
-    );
-
-    const scale=Math.max(
-        game.targetVoltage,
-        MECHANICS.supplyVoltage-game.targetVoltage,
-        .01
-    );
-
-    game.accuracy=Math.max(
-        0,
-        Math.min(100,100-difference/scale*100)
-    );
-
-    return game.accuracy;
+/* ---------- Particles ---------- */
+function burst(x, y, n, c) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.28, s = .5 + Math.random() * 3;
+    g.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 700 + Math.random() * 600, max: 1300, s: 2 + Math.random() * 3, c: c || (Math.random() > .5 ? C.ice : C.amber) });
+  }
 }
 
-function getTolerance() {
-    return game.level===1
-        ? LEVEL_ONE.tolerance
-        : LEVEL_TWO.tolerance;
+/* ---------- Audio ---------- */
+function tone(f = 440, d = .1, type = "sine", v = .035) {
+  if (!g.sound) return;
+  const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+  if (!actx) actx = new A(); if (actx.state === "suspended") actx.resume().catch(() => {});
+  const o = actx.createOscillator(), gn = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, actx.currentTime);
+  gn.gain.setValueAtTime(v, actx.currentTime); gn.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d);
+  o.connect(gn); gn.connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
 }
-
-function isTargetReached() {
-    return Math.abs(
-        game.voltageB-game.targetVoltage
-    )<=getTolerance();
-}
-
-/* 17. AUDIO */
-
-function getAudioContext() {
-    const AudioClass=
-        window.AudioContext||window.webkitAudioContext;
-
-    if (!AudioClass) return null;
-
-    if (!audioContext) {
-        audioContext=new AudioClass();
-    }
-
-    if (audioContext.state==="suspended") {
-        audioContext.resume().catch(()=>{});
-    }
-
-    return audioContext;
-}
-
-function playTone(
-    frequency=440,
-    duration=.1,
-    type="sine",
-    volume=.035
-) {
-    if (!game.sound) return;
-
-    const audio=getAudioContext();
-    if (!audio) return;
-
-    const oscillator=audio.createOscillator();
-    const gain=audio.createGain();
-
-    oscillator.type=type;
-
-    oscillator.frequency.setValueAtTime(
-        frequency,audio.currentTime
-    );
-
-    gain.gain.setValueAtTime(
-        volume,audio.currentTime
-    );
-
-    gain.gain.exponentialRampToValueAtTime(
-        .001,audio.currentTime+duration
-    );
-
-    oscillator.connect(gain);
-    gain.connect(audio.destination);
-
-    oscillator.start();
-    oscillator.stop(audio.currentTime+duration);
-}
-
-function playSuccessSound() {
-    playTone(523,.12);
-
-    window.setTimeout(()=>playTone(659,.12),140);
-    window.setTimeout(()=>playTone(784,.2),280);
-}
-
-function playFailureSound() {
-    playTone(220,.25,"triangle");
-    window.setTimeout(
-        ()=>playTone(165,.3,"triangle"),220
-    );
-}
-
-function playStageSound() {
-    playTone(600,.1);
-    window.setTimeout(()=>playTone(760,.13),120);
-}
-
-/* 18. SOUND CONTROLS */
+const seq = notes => notes.forEach(([f, d, t]) => setTimeout(() => tone(f, d), t));
+const sndWin = () => seq([[523, .12, 0], [659, .12, 140], [784, .22, 280], [1046, .25, 440]]);
+const sndFail = () => { tone(220, .25, "triangle"); setTimeout(() => tone(165, .3, "triangle"), 220); };
+const sndStage = () => seq([[600, .1, 0], [760, .13, 120]]);
 
 function updateSoundButtons() {
-    const label=game.sound?"SOUND ON":"SOUND OFF";
+  UI.soundButton.textContent = "♪ SOUND " + (g.sound ? "ON" : "OFF");
+  UI.menuSoundButton.textContent = "♪ SOUND: " + (g.sound ? "ON" : "OFF");
+  UI.settingsSoundButton.textContent = g.sound ? "ON" : "OFF";
+}
+function toggleSound() { g.sound = !g.sound; updateSoundButtons(); tone(600, .1); }
 
-    if (UI.soundButton) {
-        UI.soundButton.textContent="♪ "+label;
-    }
-
-    if (UI.menuSoundButton) {
-        UI.menuSoundButton.textContent=
-            "♪ SOUND: "+(game.sound?"ON":"OFF");
-    }
-
-    if (UI.settingsSoundButton) {
-        UI.settingsSoundButton.textContent=
-            game.sound?"ON":"OFF";
-    }
+/* ---------- Core calculations ---------- */
+function calc() {
+  g.pos = Math.max(0, Math.min(1, g.pos));
+  g.vB = 10 * g.pos; g.vA = 10 - g.vB;
+  const scale = Math.max(g.target, 10 - g.target, .01);
+  g.acc = Math.max(0, Math.min(100, 100 - Math.abs(g.vB - g.target) / scale * 100));
+  g.reached = Math.abs(g.vB - g.target) <= LV[g.level].tol;
 }
 
-function toggleSound() {
-    game.sound=!game.sound;
-    updateSoundButtons();
-
-    if (game.sound) playTone(600,.12);
+function setState(label, cls = "") {
+  UI.gameState.textContent = label;
+  UI.gameState.classList.remove("running", "paused", "error");
+  if (cls) UI.gameState.classList.add(cls);
+  const map = { RUNNING: "MISSION ACTIVE", PAUSED: "MISSION PAUSED", "MISSION FAILED": "MISSION FAILED", "LEVEL COMPLETE": "MISSION COMPLETE", "MASTER CONTROL COMPLETE": "MISSION COMPLETE", STANDBY: "SYSTEM READY" };
+  UI.headerStatus.textContent = map[label] || label;
 }
 
-/* 19. HUD */
+const fmt = s => { const v = Math.max(0, Math.ceil(s)); return String(Math.floor(v / 60)).padStart(2, "0") + ":" + String(v % 60).padStart(2, "0"); };
 
-function formatTime(seconds) {
-    const value=Math.max(0,Math.ceil(seconds));
-    const minutes=Math.floor(value/60);
-    const remaining=value%60;
-
-    return String(minutes).padStart(2,"0")+":"+
-        String(remaining).padStart(2,"0");
+function hud() {
+  const L = LV[g.level];
+  UI.levelDisplay.textContent = String(g.level).padStart(2, "0");
+  UI.scoreDisplay.textContent = String(g.score).padStart(4, "0");
+  UI.timeDisplay.textContent = fmt(g.time);
+  UI.accuracyDisplay.textContent = Math.round(g.acc) + "%";
+  UI.voltageA.textContent = g.vA.toFixed(2) + " V";
+  UI.voltageB.textContent = g.vB.toFixed(2) + " V";
+  UI.targetVoltageDisplay.textContent = g.target.toFixed(2) + " V";
+  UI.precisionMeter.style.width = g.acc + "%";
+  UI.precisionValue.textContent = Math.round(g.acc) + "%";
+  UI.motorAStatus.textContent = g.vA > .1 ? "ACTIVE" : "IDLE";
+  UI.motorBStatus.textContent = g.vB > .1 ? "ACTIVE" : "IDLE";
+  UI.wiperStatus.textContent = !g.running ? "LOCKED" : g.adj ? "ADJUSTED" : "WAITING";
+  UI.connectionStatus.textContent = g.running ? "ONLINE" : "STANDBY";
+  const hold = g.adj ? Math.min(1, g.stable / L.hold) : 0;
+  const prog = g.level === 1 ? hold : (g.stage + hold) / L.targets.length;
+  UI.progressBar.style.width = prog * 100 + "%";
+  UI.progressText.textContent = g.level === 1 ? Math.round(prog * 100) + "% HOLD COMPLETE" : `STAGE ${Math.min(g.stage + 1, 3)}/3 / ${Math.round(prog * 100)}%`;
+  if (g.running && !g.paused && g.hint <= 0) {
+    UI.instructionText.textContent = !g.adj ? "Turn the knob or drag the slider to start adjusting."
+      : g.reached ? `IN RANGE! Hold steady... ${Math.max(0, L.hold - g.stable).toFixed(1)}s`
+      : `${g.vB < g.target ? "Increase" : "Decrease"} Motor B to ${g.target.toFixed(2)} V (now ${g.vB.toFixed(2)} V).`;
+  }
 }
 
-function updateHUD() {
-    calculateVoltage();
-
-    const precision=calculatePrecision();
-
-    if (UI.level) {
-        UI.level.textContent="LEVEL "+game.level;
-    }
-
-    if (UI.score) {
-        UI.score.textContent=String(game.score).padStart(4,"0");
-    }
-
-    if (UI.time) {
-        UI.time.textContent=formatTime(game.timeRemaining);
-    }
-
-    if (UI.accuracy) {
-        UI.accuracy.textContent=Math.round(precision)+"%";
-    }
-
-    if (UI.voltageA) {
-        UI.voltageA.textContent=game.voltageA.toFixed(2)+" V";
-    }
-
-    if (UI.voltageB) {
-        UI.voltageB.textContent=game.voltageB.toFixed(2)+" V";
-    }
-
-    if (UI.targetVoltage) {
-        UI.targetVoltage.textContent=
-            game.targetVoltage.toFixed(2)+" V";
-    }
-
-    if (UI.precision) {
-        UI.precision.style.width=precision+"%";
-    }
-
-    if (UI.precisionValue) {
-        UI.precisionValue.textContent=Math.round(precision)+"%";
-    }
-
-    if (UI.motorA) {
-        UI.motorA.textContent=game.voltageA>.1?"ACTIVE":"IDLE";
-    }
-
-    if (UI.motorB) {
-        UI.motorB.textContent=game.voltageB>.1?"ACTIVE":"IDLE";
-    }
-
-    if (UI.wiper) {
-        UI.wiper.textContent=game.hasAdjusted?"ADJUSTED":"WAITING";
-    }
-
-    if (UI.connection) {
-        UI.connection.textContent=
-            game.running?"ONLINE":"STANDBY";
-    }
-
-    if (game.level===1) {
-        const progress=game.hasAdjusted
-            ?Math.min(100,game.stableTime/LEVEL_ONE.holdDuration*100)
-            :0;
-
-        if (UI.progress) UI.progress.style.width=progress+"%";
-
-        if (UI.progressText) {
-            UI.progressText.textContent=
-                Math.round(progress)+"% HOLD COMPLETE";
-        }
-    } else {
-        const progress=game.levelTwoCompletedStages/3*100;
-
-        if (UI.progress) UI.progress.style.width=progress+"%";
-
-        if (UI.progressText) {
-            UI.progressText.textContent=
-                `${game.levelTwoCompletedStages}/3 STAGES COMPLETE`;
-        }
-    }
-
-    if (game.running&&!game.paused&&UI.instruction) {
-        if (!game.hasAdjusted) {
-            UI.instruction.textContent=
-                "Move the potentiometer wiper to begin adjusting the target voltage.";
-        } else if (isTargetReached()) {
-            UI.instruction.textContent=
-                "Target reached! Keep the wiper steady.";
-        } else {
-            UI.instruction.textContent=
-                `Adjust Motor B to ${game.targetVoltage.toFixed(2)} V.`;
-        }
-    }
-}
-
-/* 20. CONTROL PERMISSION */
-
-function canControlWiper() {
-    return game.running&&
-        !game.paused&&
-        !game.levelComplete&&
-        !game.levelFailed;
-}
-
-function checkControlError() {
-    const difference=Math.abs(
-        game.voltageB-game.targetVoltage
-    );
-
-    if (difference>4.5) {
-        game.collisionFlash=Math.min(
-            1,game.collisionFlash+.2
-        );
-
-        const now=performance.now();
-
-        if (
-            game.sound&&
-            now-game.lastErrorSound>MECHANICS.soundCooldown
-        ) {
-            playTone(150,.07,"square",.02);
-            game.lastErrorSound=now;
-        }
-    }
-}
-
-/* 21. WIPER MOVEMENT */
-
-function setWiperPosition(position) {
-    if (!canControlWiper()) return;
-    if (!Number.isFinite(position)) return;
-
-    const next=Math.max(0,Math.min(1,position));
-    const difference=Math.abs(next-game.wiperPosition);
-
-    if (difference<.0001) return;
-
-    game.wiperPosition=next;
-    game.hasAdjusted=true;
-
-    calculateVoltage();
-
-    game.voltagePulse=Math.min(
-        1,game.voltagePulse+difference*5
-    );
-
-    if (difference>.015) {
-        const x=MECHANICS.trackStart+
-            game.wiperPosition*
-            (MECHANICS.trackEnd-MECHANICS.trackStart);
-
-        createParticles(x,300,3,COLORS.mint);
-    }
-
-    if (!isTargetReached()) {
-        game.stableTime=0;
-    }
-
-    checkControlError();
-    updateHUD();
-    renderGame();
-}
-
-/* 22. POINTER CONTROLS */
-
-function getPointerPosition(event) {
-    const rect=canvas.getBoundingClientRect();
-
-    if (!rect.width) return game.wiperPosition;
-
-    const x=(event.clientX-rect.left)*(W/rect.width);
-
-    return Math.max(
-        0,
-        Math.min(
-            1,
-            (x-MECHANICS.trackStart)/
-            (MECHANICS.trackEnd-MECHANICS.trackStart)
-        )
-    );
-}
-
-function initializePointerControls() {
-    canvas.style.touchAction="none";
-
-    canvas.addEventListener("pointerdown",event=>{
-        if (!canControlWiper()) return;
-
-        const rect=canvas.getBoundingClientRect();
-        const pointerY=(event.clientY-rect.top)*(H/rect.height);
-
-        if (pointerY<245||pointerY>355) return;
-
-        isDragging=true;
-
-        try {
-            canvas.setPointerCapture(event.pointerId);
-        } catch (_) {}
-
-        setWiperPosition(getPointerPosition(event));
-    });
-
-    canvas.addEventListener("pointermove",event=>{
-        if (!isDragging||!canControlWiper()) return;
-
-        setWiperPosition(getPointerPosition(event));
-    });
-
-    const stopDragging=()=>{isDragging=false;};
-
-    canvas.addEventListener("pointerup",stopDragging);
-    canvas.addEventListener("pointercancel",stopDragging);
-    canvas.addEventListener("lostpointercapture",stopDragging);
-}
-
-/* 23. KEYBOARD CONTROLS */
-
-function initializeKeyboardControls() {
-    window.addEventListener("keydown",event=>{
-        const tag=event.target&&event.target.tagName;
-
-        if (
-            tag==="INPUT"||
-            tag==="TEXTAREA"||
-            tag==="SELECT"||
-            (event.target&&event.target.isContentEditable)
-        ) return;
-
-        if (event.code==="Space"&&!event.repeat) {
-            if (game.running||game.paused) {
-                event.preventDefault();
-                togglePause();
-            }
-            return;
-        }
-
-        if (!canControlWiper()) return;
-
-        const step=event.shiftKey?.05:.01;
-
-        if (event.key==="ArrowLeft") {
-            event.preventDefault();
-            setWiperPosition(game.wiperPosition-step);
-        }
-
-        if (event.key==="ArrowRight") {
-            event.preventDefault();
-            setWiperPosition(game.wiperPosition+step);
-        }
-
-        if (event.key==="Home") {
-            event.preventDefault();
-            setWiperPosition(0);
-        }
-
-        if (event.key==="End") {
-            event.preventDefault();
-            setWiperPosition(1);
-        }
-    });
-}
-
-/* 24. OVERLAYS */
-
-function hideAllOverlays() {
-    [
-        UI.menuOverlay,
-        UI.levelSelectOverlay,
-        UI.settingsOverlay,
-        UI.instructionsOverlay,
-        UI.pauseOverlay,
-        UI.resultOverlay
-    ].forEach(overlay=>{
-        if (overlay) overlay.classList.add("hidden");
-    });
-}
-
+/* ---------- Flow ---------- */
 function showOverlay(name) {
-    hideAllOverlays();
-
-    const overlay=UI[name];
-    if (overlay) overlay.classList.remove("hidden");
+  ["menuOverlay","levelSelectOverlay","settingsOverlay","instructionsOverlay","pauseOverlay","resultOverlay"].forEach(n => UI[n].classList.add("hidden"));
+  if (name) UI[name].classList.remove("hidden");
 }
 
-/* 25. LEVEL SELECTION */
-
-function selectLevel(level) {
-    const requested=level===2?2:1;
-
-    if (requested===2&&!isLevelTwoUnlocked()) {
-        if (UI.menuLevelInfo) {
-            UI.menuLevelInfo.textContent=
-                "LEVEL 2 LOCKED / COMPLETE LEVEL 1 FIRST";
-        }
-
-        playTone(160,.12,"square",.025);
-        updateLevelSelection();
-        return;
-    }
-
-    if (game.running&&!game.paused) return;
-
-    selectedLevel=requested;
-    resetGame(selectedLevel);
-
-    if (UI.menuLevelInfo) {
-        UI.menuLevelInfo.textContent=
-            selectedLevel===1
-                ?"SELECTED: LEVEL 1 / PRECISION TRAINING"
-                :"SELECTED: LEVEL 2 / MASTER CONTROL";
-    }
-
-    showOverlay("menuOverlay");
-    playTone(480,.07);
+function reset(level = selected) {
+  Object.assign(g, { level, running: false, paused: false, done: false, failed: false, score: 0, time: LV[level].time, pos: .2,
+    target: LV[level].targets[0], stage: 0, stable: 0, adj: false, parts: [], flash: 0, err: 0, hint: 0, bl: 0 });
+  drag = null;
+  UI.missionText.textContent = level === 1 ? "Reach 5.00 V on Motor B and hold within ±0.25 V for 3 seconds."
+    : "Clear 3 stages: 7.00 V, 3.00 V, then 8.00 V. Hold each for 2 seconds.";
+  UI.instructionText.textContent = "Press START GAME, then turn the knob or drag the slider to match the target.";
+  UI.pauseButton.textContent = "Ⅱ PAUSE";
+  setState("STANDBY"); calc(); hud();
 }
 
-/* 26. RESET GAME */
-
-function resetGame(level=selectedLevel) {
-    game.running=false;
-    game.paused=false;
-
-    game.level=level;
-    game.score=0;
-
-    game.timeRemaining=
-        level===1?LEVEL_ONE.duration:LEVEL_TWO.duration;
-
-    game.wiperPosition=.2;
-
-    game.voltageA=8;
-    game.voltageB=2;
-
-    game.targetVoltage=
-        level===1
-            ?LEVEL_ONE.targetVoltage
-            :LEVEL_TWO.stages[0].targetVoltage;
-
-    game.accuracy=0;
-    game.stableTime=0;
-    game.hasAdjusted=false;
-
-    game.levelComplete=false;
-    game.levelFailed=false;
-
-    game.levelTwoStage=0;
-    game.levelTwoCompletedStages=0;
-
-    game.particles=[];
-    game.animationTime=0;
-    game.voltagePulse=0;
-    game.collisionFlash=0;
-    game.lastErrorSound=0;
-
-    game.rotorAngleA=0;
-    game.rotorAngleB=0;
-    game.successAnimation=0;
-    game.stageFlash=0;
-
-    game.lastFrame=0;
-    isDragging=false;
-
-    if (UI.pauseButton) {
-        UI.pauseButton.textContent="Ⅱ PAUSE";
-    }
-
-    if (UI.connection) {
-        UI.connection.textContent="ONLINE";
-    }
-
-    if (level===1) {
-        if (UI.mission) {
-            UI.mission.textContent=
-                "Reach 5.00 V on Motor B and hold within ±0.25 V for 3 seconds.";
-        }
-
-        if (UI.instruction) {
-            UI.instruction.textContent=
-                "Adjust Motor B from 2.00 V to 5.00 V.";
-        }
-    } else {
-        if (UI.mission) {
-            UI.mission.textContent=
-                "Complete three voltage stages: 7.00 V, 3.00 V and 8.00 V.";
-        }
-
-        if (UI.instruction) {
-            UI.instruction.textContent=
-                "Stage 1: Adjust Motor B to 7.00 V and hold for 2 seconds.";
-        }
-    }
-
-    setGameState("STANDBY");
-    updateHUD();
-    renderGame();
+function startMission(level = selected) {
+  if (level === 2 && !unlocked()) level = 1;
+  selected = level; reset(level);
+  g.running = true; g.last = 0;
+  g.banner = `LEVEL ${level} - GO!`; g.bl = 1600;
+  showOverlay(null); setState("RUNNING", "running"); burst(CX, CY, 24, C.ice); tone(440, .12); hud();
 }
-
-/* 27. START MISSION */
-
-function startMission() {
-    if (
-        game.running||
-        game.levelComplete||
-        game.levelFailed
-    ) return;
-
-    if (selectedLevel===2&&!isLevelTwoUnlocked()) {
-        selectLevel(1);
-        return;
-    }
-
-    resetGame(selectedLevel);
-
-    game.running=true;
-    game.paused=false;
-
-    hideAllOverlays();
-
-    if (UI.pauseButton) {
-        UI.pauseButton.textContent="Ⅱ PAUSE";
-    }
-
-    setGameState("RUNNING","running");
-
-    if (UI.connection) UI.connection.textContent="ONLINE";
-
-    if (UI.instruction) {
-        UI.instruction.textContent=
-            `Adjust Motor B to ${game.targetVoltage.toFixed(2)} V.`;
-    }
-
-    game.lastFrame=0;
-
-    playTone(440,.12);
-    updateHUD();
-}
-
-/* 28. PAUSE AND RESUME */
 
 function pauseGame() {
-    if (!game.running||game.paused) return;
-
-    game.paused=true;
-    isDragging=false;
-
-    if (UI.pauseButton) {
-        UI.pauseButton.textContent="▶ RESUME";
-    }
-
-    setGameState("PAUSED","paused");
-    showOverlay("pauseOverlay");
-
-    playTone(300,.1);
+  if (!g.running || g.paused) return;
+  g.paused = true; drag = null; UI.pauseButton.textContent = "▶ RESUME"; setState("PAUSED", "paused"); showOverlay("pauseOverlay"); tone(300, .1);
 }
-
 function resumeGame() {
-    if (!game.running||!game.paused) return;
+  if (!g.running || !g.paused) return;
+  g.paused = false; g.last = 0; UI.pauseButton.textContent = "Ⅱ PAUSE"; setState("RUNNING", "running"); showOverlay(null); tone(500, .1);
+}
+const togglePause = () => g.paused ? resumeGame() : pauseGame();
 
-    game.paused=false;
-    isDragging=false;
-
-    if (UI.pauseButton) {
-        UI.pauseButton.textContent="Ⅱ PAUSE";
-    }
-
-    setGameState("RUNNING","running");
-    hideAllOverlays();
-
-    // Reset the frame timestamp so the timer does not jump.
-    game.lastFrame=0;
-
-    playTone(500,.1);
-    updateHUD();
+function stageDone() {
+  const L = LV[g.level];
+  g.score += 500 + Math.round(g.acc) * 8;
+  g.stage++; g.stable = 0; g.adj = false;
+  burst(CX, CY, 40, C.green); g.flash = 1;
+  if (g.stage >= L.targets.length) return levelDone();
+  g.target = L.targets[g.stage];
+  g.banner = `STAGE ${g.stage} CLEAR`; g.bl = 1800;
+  UI.missionText.textContent = `Stage ${g.stage} complete. Next target: ${g.target.toFixed(2)} V.`;
+  sndStage();
 }
 
-function togglePause() {
-    if (game.paused) {
-        resumeGame();
-    } else {
-        pauseGame();
-    }
+function levelDone() {
+  const L = LV[g.level];
+  g.running = false; g.done = true;
+  g.score += Math.ceil(g.time) * L.bonus + (g.level === 1 ? 500 : 0);
+  burst(CX, CY, 90); g.flash = 1;
+  if (g.level === 1) {
+    unlock();
+    UI.resultIcon.textContent = "✦"; UI.resultTitle.textContent = "LEVEL 1 COMPLETE";
+    UI.resultMessage.textContent = "Excellent precision! LEVEL 2 is now UNLOCKED.";
+    UI.nextButton.textContent = "NEXT LEVEL";
+    setState("LEVEL COMPLETE");
+  } else {
+    UI.resultIcon.textContent = "★"; UI.resultTitle.textContent = "MASTER CONTROL COMPLETE";
+    UI.resultMessage.textContent = "Outstanding! All three voltage stages cleared.";
+    UI.nextButton.textContent = "PLAY AGAIN";
+    setState("MASTER CONTROL COMPLETE");
+  }
+  UI.finalScore.textContent = String(g.score).padStart(4, "0");
+  UI.missionText.textContent = "Mission complete!";
+  showOverlay("resultOverlay"); sndWin(); hud();
 }
 
-/* 29. HOLD PROGRESS */
-
-function updateHoldProgress(delta) {
-    if (!game.running||game.paused) return;
-
-    if (!game.hasAdjusted) {
-        game.stableTime=0;
-        return;
-    }
-
-    if (isTargetReached()) {
-        game.stableTime+=delta/1000;
-    } else {
-        game.stableTime=0;
-    }
+function fail() {
+  g.running = false; g.failed = true; drag = null;
+  UI.resultIcon.textContent = "!"; UI.resultTitle.textContent = "MISSION FAILED";
+  UI.resultMessage.textContent = g.level === 1 ? "Time expired! You did not hold the target for 3 seconds."
+    : `Time expired! You cleared ${g.stage} of 3 stages.`;
+  UI.nextButton.textContent = "RETRY LEVEL";
+  UI.finalScore.textContent = String(g.score).padStart(4, "0");
+  setState("MISSION FAILED", "error"); showOverlay("resultOverlay"); sndFail(); hud();
 }
 
-/* 30. LEVEL 1 UPDATE */
-
-function updateLevelOne(delta) {
-    if (!game.running||game.levelComplete||game.levelFailed) return;
-
-    game.timeRemaining=Math.max(
-        0,game.timeRemaining-delta/1000
-    );
-
-    updateHoldProgress(delta);
-    updateHUD();
-
-    if (game.stableTime>=LEVEL_ONE.holdDuration) {
-        completeLevelOne();
-        return;
-    }
-
-    if (game.timeRemaining<=0) {
-        failLevel();
-    }
+function handleNext() {
+  if (g.failed) return startMission(g.level);
+  if (g.level === 1) return startMission(2);
+  startMission(1);
 }
 
-/* 31. LEVEL 2 UPDATE */
+function returnToMenu() { reset(selected); refreshLevels(); showOverlay("menuOverlay"); }
 
-function updateLevelTwo(delta) {
-    if (!game.running||game.levelComplete||game.levelFailed) return;
-
-    game.timeRemaining=Math.max(
-        0,game.timeRemaining-delta/1000
-    );
-
-    updateHoldProgress(delta);
-    updateHUD();
-
-    if (game.stableTime>=LEVEL_TWO.holdDuration) {
-        completeLevelTwoStage();
-        return;
-    }
-
-    if (game.timeRemaining<=0) {
-        failLevel();
-    }
+function refreshLevels() {
+  const u = unlocked();
+  UI.chooseLevelTwo.disabled = !u;
+  UI.chooseLevelTwo.querySelector("small").textContent = u ? "Three stages: 7 V / 3 V / 8 V / 75 s" : "Complete Level 1 to unlock";
+  UI.chooseLevelTwo.querySelector(".level-arrow").textContent = u ? "→" : "🔒";
+  UI.chooseLevelOne.classList.toggle("active", selected === 1);
+  UI.chooseLevelTwo.classList.toggle("active", selected === 2);
+  UI.menuLevelInfo.textContent = selected === 1 ? "SELECTED: LEVEL 1 / FOUNDATIONS" : "SELECTED: LEVEL 2 / MASTER CONTROL";
 }
 
-/* 32. LEVEL 1 SUCCESS */
-
-function completeLevelOne() {
-    if (game.levelComplete||game.levelFailed) return;
-
-    game.levelComplete=true;
-    game.running=false;
-    game.paused=false;
-    isDragging=false;
-
-    // Unlock Level 2 only after a genuine Level 1 win.
-    unlockLevelTwo();
-
-    const timeBonus=
-        Math.ceil(game.timeRemaining)*
-        LEVEL_ONE.timeBonusPerSecond;
-
-    const precisionBonus=
-        Math.round(game.accuracy)*
-        LEVEL_ONE.precisionBonus;
-
-    game.score=
-        LEVEL_ONE.completionScore+
-        timeBonus+
-        precisionBonus;
-
-    if (UI.mission) {
-        UI.mission.textContent="Level 1 completed successfully!";
-    }
-
-    if (UI.resultIcon) UI.resultIcon.textContent="✦";
-
-    if (UI.resultTitle) {
-        UI.resultTitle.textContent="LEVEL 1 COMPLETE";
-    }
-
-    if (UI.resultMessage) {
-        UI.resultMessage.textContent=
-            "Excellent precision! You completed Level 1. Level 2 is now unlocked. Continue directly to the next challenge or return to the main menu.";
-    }
-
-    if (UI.nextButton) {
-        UI.nextButton.textContent="NEXT LEVEL";
-    }
-
-    if (UI.finalScore) {
-        UI.finalScore.textContent=
-            String(game.score).padStart(4,"0");
-    }
-
-    setGameState("LEVEL COMPLETE");
-
-    createParticles(500,300,55,COLORS.lime);
-    game.successAnimation=1;
-
-    showOverlay("resultOverlay");
-    playSuccessSound();
-    updateHUD();
+function selectLevel(n) {
+  if (n === 2 && !unlocked()) { UI.menuLevelInfo.textContent = "LEVEL 2 LOCKED / COMPLETE LEVEL 1"; tone(160, .12, "square", .025); return; }
+  selected = n; reset(n); refreshLevels(); showOverlay("menuOverlay"); tone(480, .07);
 }
-
-/* 33. LEVEL 2 STAGE COMPLETION */
-
-function completeLevelTwoStage() {
-    if (game.levelComplete||game.levelFailed) return;
-
-    const stageBonus=
-        LEVEL_TWO.stageScore+
-        Math.round(game.accuracy)*LEVEL_TWO.precisionBonus;
-
-    game.score+=stageBonus;
-    game.levelTwoCompletedStages++;
-
-    game.stableTime=0;
-    game.hasAdjusted=false;
-
-    createParticles(500,300,25,COLORS.mint);
-    game.stageFlash=1;
-
-    if (game.levelTwoCompletedStages>=3) {
-        completeLevelTwo();
-        return;
-    }
-
-    game.levelTwoStage++;
-
-    game.targetVoltage=
-        LEVEL_TWO.stages[game.levelTwoStage].targetVoltage;
-
-    if (UI.mission) {
-        UI.mission.textContent=
-            `Stage ${game.levelTwoCompletedStages} completed. Next target: ${game.targetVoltage.toFixed(2)} V.`;
-    }
-
-    if (UI.instruction) {
-        UI.instruction.textContent=
-            `Adjust Motor B to ${game.targetVoltage.toFixed(2)} V.`;
-    }
-
-    playStageSound();
-    updateHUD();
-    renderGame();
-}
-
-/* 34. LEVEL 2 SUCCESS */
-
-function completeLevelTwo() {
-    if (game.levelComplete||game.levelFailed) return;
-
-    game.levelComplete=true;
-    game.running=false;
-    game.paused=false;
-    isDragging=false;
-
-    const timeBonus=
-        Math.ceil(game.timeRemaining)*
-        LEVEL_TWO.timeBonusPerSecond;
-
-    const precisionBonus=
-        Math.round(game.accuracy)*
-        LEVEL_TWO.precisionBonus;
-
-    game.score+=timeBonus+precisionBonus;
-
-    if (UI.mission) {
-        UI.mission.textContent=
-            "All three advanced voltage stages completed!";
-    }
-
-    if (UI.resultIcon) UI.resultIcon.textContent="★";
-
-    if (UI.resultTitle) {
-        UI.resultTitle.textContent="MASTER CONTROL COMPLETE";
-    }
-
-    if (UI.resultMessage) {
-        UI.resultMessage.textContent=
-            "Outstanding! You successfully completed all three advanced voltage challenges.";
-    }
-
-    if (UI.nextButton) {
-        UI.nextButton.textContent="PLAY AGAIN";
-    }
-
-    if (UI.finalScore) {
-        UI.finalScore.textContent=
-            String(game.score).padStart(4,"0");
-    }
-
-    setGameState("MASTER CONTROL COMPLETE");
-
-    createParticles(500,300,65,COLORS.lime);
-    game.successAnimation=1;
-
-    showOverlay("resultOverlay");
-    playSuccessSound();
-    updateHUD();
-}
-
-/* 35. FAILURE */
-
-function failLevel() {
-    if (game.levelComplete||game.levelFailed) return;
-
-    game.levelFailed=true;
-    game.running=false;
-    game.paused=false;
-    isDragging=false;
-
-    if (UI.resultIcon) UI.resultIcon.textContent="!";
-
-    if (UI.resultTitle) {
-        UI.resultTitle.textContent="MISSION FAILED";
-    }
-
-    if (UI.resultMessage) {
-        UI.resultMessage.textContent=
-            game.level===1
-                ?"Time expired! You did not maintain the target voltage for 3 seconds. Retry Level 1."
-                :`Time expired! You completed ${game.levelTwoCompletedStages} of 3 stages. Retry Level 2.`;
-    }
-
-    if (UI.nextButton) {
-        UI.nextButton.textContent="RETRY LEVEL";
-    }
-
-    if (UI.finalScore) {
-        UI.finalScore.textContent=
-            String(game.score).padStart(4,"0");
-    }
-
-    setGameState("MISSION FAILED","error");
-
-    if (UI.mission) {
-        UI.mission.textContent="Mission failed. Retry the challenge.";
-    }
-
-    showOverlay("resultOverlay");
-    playFailureSound();
-    updateHUD();
-}
-
-/* 36. RESULT BUTTON ACTION
-
-   Level 1 win:
-   NEXT LEVEL -> directly starts Level 2.
-
-   Level 2 win:
-   PLAY AGAIN -> directly starts Level 1.
-
-   Failure:
-   RETRY LEVEL -> directly restarts current level.
-*/
-
-function handleResultAction() {
-    if (game.levelFailed) {
-        selectedLevel=game.level;
-        resetGame(selectedLevel);
-        startMission();
-        return;
-    }
-
-    if (game.level===1&&game.levelComplete) {
-        if (!isLevelTwoUnlocked()) {
-            unlockLevelTwo();
-        }
-
-        selectedLevel=2;
-        resetGame(2);
-
-        // Directly start Level 2. Do not show the menu.
-        startMission();
-        return;
-    }
-
-    if (game.level===2&&game.levelComplete) {
-        selectedLevel=1;
-        resetGame(1);
-
-        // Start a fresh Level 1 directly.
-        startMission();
-    }
-}
-
-/* 37. MAIN MENU */
-
-function returnToMenu() {
-    game.running=false;
-    game.paused=false;
-    isDragging=false;
-
-    selectedLevel=1;
-    resetGame(1);
-
-    updateLevelSelection();
-    showOverlay("menuOverlay");
-}
-
-/* 38. HINT SYSTEM */
 
 function showHint() {
-    if (!game.running||game.paused) return;
+  if (!g.running || g.paused) return;
+  g.hint = 3500;
+  UI.instructionText.textContent = `Hint: set the wiper near ${g.target * 10}% to get ${g.target.toFixed(2)} V. Watch the glowing amber marker.`;
+  tone(720, .08);
+}
 
-    if (game.level===1) {
-        if (UI.instruction) {
-            UI.instruction.textContent=
-                "Hint: Move the wiper to approximately 50% to reach 5.00 V.";
-        }
-    } else {
-        const stage=LEVEL_TWO.stages[game.levelTwoStage];
+/* ---------- Input ---------- */
+const canControl = () => g.running && !g.paused && !g.done && !g.failed;
 
-        if (UI.instruction) {
-            UI.instruction.textContent=
-                `Hint: Move the wiper to approximately ${stage.targetVoltage*10}% to reach ${stage.targetVoltage.toFixed(2)} V.`;
-        }
+function setPos(p) {
+  if (!canControl() || !Number.isFinite(p)) return;
+  const n = Math.max(0, Math.min(1, p));
+  if (Math.abs(n - g.pos) < .0001) return;
+  g.pos = n; g.adj = true; calc();
+  if (!g.reached) g.stable = 0;
+  if (Math.random() < .5) burst(TS + g.pos * (TE - TS), TY, 1, C.ice);
+  if (Math.abs(g.vB - g.target) > 4.5) { g.err = Math.min(1, g.err + .15); }
+  hud();
+}
+
+function ptr(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+function applyDrag(e) {
+  const p = ptr(e);
+  if (drag === "lin") setPos((p.x - TS) / (TE - TS));
+  else if (drag === "rot") {
+    let a = Math.atan2(CY - p.y, p.x - CX);
+    if (a < 0) a = a < -Math.PI / 2 ? Math.PI : 0;
+    setPos(1 - a / Math.PI);
+  }
+}
+
+canvas.addEventListener("pointerdown", e => {
+  if (!canControl()) return;
+  const p = ptr(e);
+  if (p.y > 375 && p.y < 465) drag = "lin";
+  else if (Math.hypot(p.x - CX, p.y - CY) < 195 && p.y < CY + 25) drag = "rot";
+  else return;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  applyDrag(e);
+});
+canvas.addEventListener("pointermove", e => { if (drag && canControl()) applyDrag(e); });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => canvas.addEventListener(ev, () => { drag = null; }));
+
+window.addEventListener("keydown", e => {
+  if (e.code === "Space" && !e.repeat && (g.running || g.paused)) { e.preventDefault(); togglePause(); return; }
+  if (!canControl()) return;
+  const s = e.shiftKey ? .05 : .01;
+  if (e.key === "ArrowLeft") { e.preventDefault(); setPos(g.pos - s); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); setPos(g.pos + s); }
+  else if (e.key === "Home") { e.preventDefault(); setPos(0); }
+  else if (e.key === "End") { e.preventDefault(); setPos(1); }
+});
+
+/* ---------- Buttons ---------- */
+on(UI.startButton, () => startMission(selected));
+on(UI.menuLevelButton, () => { refreshLevels(); showOverlay("levelSelectOverlay"); });
+on(UI.settingsButton, () => showOverlay("settingsOverlay"));
+on(UI.instructionsButton, () => showOverlay("instructionsOverlay"));
+on(UI.chooseLevelOne, () => selectLevel(1));
+on(UI.chooseLevelTwo, () => selectLevel(2));
+[UI.levelSelectBackButton, UI.settingsBackButton, UI.instructionsBackButton].forEach(b => on(b, () => showOverlay("menuOverlay")));
+[UI.menuSoundButton, UI.settingsSoundButton, UI.soundButton].forEach(b => on(b, toggleSound));
+on(UI.resetProgressButton, () => { relock(); UI.resetProgressButton.textContent = "DONE"; setTimeout(() => UI.resetProgressButton.textContent = "RESET", 1200); });
+on(UI.pauseButton, togglePause);
+on(UI.resumeButton, resumeGame);
+on(UI.restartButton, () => startMission(g.level));
+on(UI.hintButton, showHint);
+[UI.mainMenuButton, UI.pauseMenuButton, UI.resultMenuButton].forEach(b => on(b, returnToMenu));
+on(UI.nextButton, handleNext);
+
+/* ---------- Loop ---------- */
+function loop(ts) {
+  if (!g.last) g.last = ts;
+  const d = Math.min(ts - g.last, 50); g.last = ts;
+  if (!g.paused) {
+    g.t += d;
+    g.parts = g.parts.filter(p => { p.x += p.vx * d * .06; p.y += p.vy * d * .06; p.life -= d; return p.life > 0; });
+    g.err = Math.max(0, g.err - d * .002); g.flash = Math.max(0, g.flash - d * .0014);
+    g.bl = Math.max(0, g.bl - d); g.hint = Math.max(0, g.hint - d);
+    g.rotA += d * (.001 + g.vA * .0009); g.rotB += d * (.001 + g.vB * .0009);
+    if (g.running) {
+      g.time = Math.max(0, g.time - d / 1000);
+      calc();
+      g.stable = g.adj && g.reached ? g.stable + d / 1000 : 0;
+      if (g.reached && g.adj && Math.random() < .15) burst(CX, CY, 1, C.green);
+      hud();
+      if (g.stable >= LV[g.level].hold) stageDone();
+      else if (g.time <= 0) fail();
     }
-
-    playTone(720,.08);
+  }
+  render();
+  requestAnimationFrame(loop);
 }
 
-/* 39. BUTTON EVENTS */
-
-function bindButton(element,action) {
-    if (!element) {
-        console.warn("G0806: Missing button element.");
-        return;
-    }
-
-    element.addEventListener("click",event=>{
-        event.preventDefault();
-
-        try {
-            action();
-        } catch(error) {
-            console.error("G0806 button action failed:",error);
-            setGameState("SYSTEM ERROR","error");
-        }
-    });
-}
-
-function initializeButtons() {
-    bindButton(UI.startButton,startMission);
-
-    bindButton(
-        UI.menuLevelButton,
-        ()=>{
-            updateLevelSelection();
-            showOverlay("levelSelectOverlay");
-        }
-    );
-
-    bindButton(
-        UI.settingsButton,
-        ()=>showOverlay("settingsOverlay")
-    );
-
-    bindButton(
-        UI.instructionsButton,
-        ()=>showOverlay("instructionsOverlay")
-    );
-
-    bindButton(UI.chooseLevelOne,()=>selectLevel(1));
-    bindButton(UI.chooseLevelTwo,()=>selectLevel(2));
-
-    bindButton(
-        UI.levelSelectBackButton,
-        ()=>showOverlay("menuOverlay")
-    );
-
-    bindButton(
-        UI.settingsBackButton,
-        ()=>showOverlay("menuOverlay")
-    );
-
-    bindButton(
-        UI.instructionsBackButton,
-        ()=>showOverlay("menuOverlay")
-    );
-
-    bindButton(UI.menuSoundButton,toggleSound);
-    bindButton(UI.settingsSoundButton,toggleSound);
-    bindButton(UI.soundButton,toggleSound);
-
-    bindButton(UI.pauseButton,togglePause);
-    bindButton(UI.resumeButton,resumeGame);
-
-    bindButton(
-        UI.restartButton,
-        ()=>{
-            selectedLevel=game.level;
-            resetGame(selectedLevel);
-            showOverlay("menuOverlay");
-        }
-    );
-
-    bindButton(UI.hintButton,showHint);
-    bindButton(UI.mainMenuButton,returnToMenu);
-    bindButton(UI.pauseMenuButton,returnToMenu);
-    bindButton(UI.resultMenuButton,returnToMenu);
-    bindButton(UI.nextButton,handleResultAction);
-}
-
-/* 40. ANIMATION LOOP */
-
-function animationLoop(timestamp) {
-    if (!game.lastFrame) {
-        game.lastFrame=timestamp;
-    }
-
-    const delta=Math.min(
-        timestamp-game.lastFrame,
-        50
-    );
-
-    game.lastFrame=timestamp;
-
-    if (!game.paused) {
-        game.animationTime+=delta;
-
-        updateParticles(delta);
-
-        game.voltagePulse=Math.max(
-            0,game.voltagePulse-delta*.0015
-        );
-
-        game.collisionFlash=Math.max(
-            0,game.collisionFlash-delta*.002
-        );
-
-        game.successAnimation=Math.max(
-            0,game.successAnimation-delta*.0007
-        );
-
-        game.stageFlash=Math.max(
-            0,game.stageFlash-delta*.001
-        );
-
-        if (game.running) {
-            if (game.level===1) {
-                updateLevelOne(delta);
-            } else {
-                updateLevelTwo(delta);
-            }
-        }
-
-        // Realistic motor rotor movement.
-        if (game.running) {
-            game.rotorAngleA+=delta*.006;
-            game.rotorAngleB+=delta*.006;
-        } else {
-            game.rotorAngleA+=delta*.001;
-            game.rotorAngleB+=delta*.001;
-        }
-    }
-
-    renderGame(delta);
-    requestAnimationFrame(animationLoop);
-}
-
-/* 41. START ENGINE */
-
-function startEngine() {
-    initializeCanvas();
-    installVisualPolish();
-    initializeAmbientParticles();
-
-    initializeButtons();
-    initializePointerControls();
-    initializeKeyboardControls();
-
-    updateSoundButtons();
-    updateLevelSelection();
-
-    resetGame(1);
-    showOverlay("menuOverlay");
-
-    window.addEventListener("resize",()=>{
-        renderGame();
-    });
-
-    document.addEventListener("visibilitychange",()=>{
-        game.lastFrame=0;
-    });
-
-    requestAnimationFrame(animationLoop);
-}
-
-/* 42. SAFE INITIALIZATION */
-
-function bootG0806() {
-    if (engineStarted) return;
-    engineStarted=true;
-
-    try {
-        startEngine();
-    } catch(error) {
-        console.error("G0806 initialization failed:",error);
-
-        const state=$("gameState");
-        const header=$("headerStatus");
-
-        if (state) {
-            state.textContent="SYSTEM ERROR";
-            state.classList.add("error");
-        }
-
-        if (header) {
-            header.textContent="RELOAD / CHECK CONSOLE";
-        }
-    }
-}
-
-if (document.readyState==="loading") {
-    document.addEventListener(
-        "DOMContentLoaded",
-        bootG0806,
-        {once:true}
-    );
-} else {
-    bootG0806();
-}
-
-/* ================= END OF SCRIPT ================= */
+/* ---------- Boot ---------- */
+updateSoundButtons(); refreshLevels(); reset(1); showOverlay("menuOverlay");
+document.addEventListener("visibilitychange", () => { g.last = 0; });
+requestAnimationFrame(loop);
