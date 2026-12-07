@@ -3,14 +3,14 @@
 
 const $ = id => document.getElementById(id);
 const canvas = $("gameCanvas"), ctx = canvas.getContext("2d");
-const W = 1000, H = 600, CX = 500, CY = 300, TS = 220, TE = 780, TY = 420;
+const W = 1100, H = 600, OFF = 50, CX = 500, CY = 300, TS = 220, TE = 780, TY = 420; // content is 1000 wide, centred inside the wider canvas
 canvas.width = W; canvas.height = H;
 
 const LV = {
   1: { time: 90, hold: 3, tol: .25, targets: [5], bonus: 10 },
   2: { time: 75, hold: 2, tol: .18, targets: [7, 3, 8], bonus: 15 }
 };
-const KEY = "g0806_level2_unlocked";
+const KEY = "g0806_v3_level2_unlocked";
 const C = { cyan: "#19d3ff", ice: "#5ef5ff", amber: "#ffb020", red: "#ff5a4a", green: "#4effc3", text: "#eaf6ff", muted: "#8fb0c8" };
 
 /* ---------- DOM ---------- */
@@ -27,9 +27,9 @@ const on = (el, fn) => el && el.addEventListener("click", e => { e.preventDefaul
 
 /* ---------- Level 2 lock (saved in browser) ---------- */
 let mem = false;
-const unlocked = () => { try { return mem || localStorage.getItem(KEY) === "1"; } catch (e) { return mem; } };
-const unlock = () => { mem = true; try { localStorage.setItem(KEY, "1"); } catch (e) {} refreshLevels(); };
-const relock = () => { mem = false; try { localStorage.removeItem(KEY); } catch (e) {} selected = 1; refreshLevels(); reset(1); };
+const unlocked = () => { try { return mem || sessionStorage.getItem(KEY) === "1"; } catch (e) { return mem; } };
+const unlock = () => { mem = true; try { sessionStorage.setItem(KEY, "1"); } catch (e) {} refreshLevels(); };
+const relock = () => { mem = false; try { sessionStorage.removeItem(KEY); } catch (e) {} selected = 1; refreshLevels(); reset(1); };
 
 /* ---------- State ---------- */
 const g = {
@@ -105,11 +105,11 @@ function drawBackground() {
 
   // chamfered neon frame
   ctx.save(); ctx.shadowColor = C.cyan; ctx.shadowBlur = 14;
-  ctx.beginPath(); ctx.moveTo(40,14); ctx.lineTo(960,14); ctx.lineTo(986,40); ctx.lineTo(986,560);
-  ctx.lineTo(960,586); ctx.lineTo(40,586); ctx.lineTo(14,560); ctx.lineTo(14,40); ctx.closePath();
+  ctx.beginPath(); ctx.moveTo(40,14); ctx.lineTo(W-40,14); ctx.lineTo(W-14,40); ctx.lineTo(W-14,560);
+  ctx.lineTo(W-40,586); ctx.lineTo(40,586); ctx.lineTo(14,560); ctx.lineTo(14,40); ctx.closePath();
   ctx.strokeStyle = "rgba(25,211,255,.8)"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
   ctx.strokeStyle = C.amber; ctx.lineWidth = 3;
-  [[14,70,14,40,40,14,70,14],[930,14,960,14,986,40,986,70],[14,530,14,560,40,586,70,586],[930,586,960,586,986,560,986,530]].forEach(p => {
+  [[14,70,14,40,40,14,70,14],[W-70,14,W-40,14,W-14,40,W-14,70],[14,530,14,560,40,586,70,586],[W-70,586,W-40,586,W-14,560,W-14,530]].forEach(p => {
     ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.lineTo(p[6], p[7]); ctx.stroke();
   });
 }
@@ -264,8 +264,8 @@ function drawParticles() {
 }
 
 function drawOverlayFx() {
-  if (g.err > 0) { ctx.fillStyle = `rgba(255,90,74,${g.err * .1})`; ctx.fillRect(0, 0, W, H); }
-  if (g.flash > 0) { ctx.fillStyle = `rgba(78,255,195,${g.flash * .14})`; ctx.fillRect(0, 0, W, H); }
+  if (g.err > 0) { ctx.fillStyle = `rgba(255,90,74,${g.err * .1})`; ctx.fillRect(-OFF, 0, W, H); }
+  if (g.flash > 0) { ctx.fillStyle = `rgba(78,255,195,${g.flash * .14})`; ctx.fillRect(-OFF, 0, W, H); }
   if (g.bl > 0) {
     const a = Math.min(1, g.bl / 400);
     ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = C.amber; ctx.shadowBlur = 20;
@@ -275,11 +275,12 @@ function drawOverlayFx() {
 
 function render() {
   try {
-    ctx.clearRect(0, 0, W, H);
-    drawBackground(); drawTitle(); drawGauge(); drawWires(); drawTrack(); drawKnob();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+    drawBackground(); ctx.save(); ctx.translate(OFF, 0); drawTitle(); drawGauge(); drawWires(); drawTrack(); drawKnob();
     drawMotor(220, 515, "MOTOR A", g.vA, "#8fb7ff", g.rotA, -70); drawMotor(780, 515, "MOTOR B", g.vB, C.ice, g.rotB, 70);
     drawTarget(); drawParticles(); drawOverlayFx();
     txt("PRECISION / BALANCE / CONTROL", CX, 570, 11, C.muted, "Orbitron");
+    ctx.restore();
   } catch (e) { console.error("Render error", e); }
 }
 
@@ -483,7 +484,7 @@ function setPos(p) {
 
 function ptr(e) {
   const r = canvas.getBoundingClientRect();
-  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  return { x: (e.clientX - r.left) * W / r.width - OFF, y: (e.clientY - r.top) * H / r.height };
 }
 function applyDrag(e) {
   const p = ptr(e);
@@ -555,10 +556,24 @@ function loop(ts) {
     }
   }
   render();
-  requestAnimationFrame(loop);
+  fitCanvas(); requestAnimationFrame(loop); setTimeout(fitCanvas, 300);
 }
+
+/* ---------- Fit console to the screen ---------- */
+function fitCanvas() {
+  const wrap = canvas.parentElement, panel = wrap.parentElement;
+  if (window.innerWidth <= 1100) { wrap.style.width = ""; return; }
+  const cs = getComputedStyle(panel), gap = parseFloat(cs.rowGap) || 0;
+  const kids = [...panel.children].filter(c => c !== wrap && c.offsetParent !== null);
+  const used = kids.reduce((a, c) => a + c.offsetHeight, 0) + gap * kids.length;
+  const availH = panel.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - used;
+  const availW = panel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  wrap.style.width = Math.max(320, Math.min(availW, availH * W / H)) + "px";
+}
+["resize", "orientationchange", "load"].forEach(ev => window.addEventListener(ev, fitCanvas));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCanvas);
 
 /* ---------- Boot ---------- */
 updateSoundButtons(); refreshLevels(); reset(1); showOverlay("menuOverlay");
 document.addEventListener("visibilitychange", () => { g.last = 0; });
-requestAnimationFrame(loop);
+fitCanvas(); requestAnimationFrame(loop); setTimeout(fitCanvas, 300);
