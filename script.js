@@ -120,7 +120,10 @@ const game = {
     stableTime: 0,
     requiredStableTime: 3,
     levelComplete: false,
-    levelFailed: false
+    levelFailed: false,
+
+    levelTwoStage: 0,
+    levelTwoCompletedStages: 0
 };
 
 
@@ -427,6 +430,7 @@ function drawInkDecorations() {
     ctx.beginPath();
 
     ctx.moveTo(100, 190);
+
     ctx.bezierCurveTo(
         145, 145,
         180, 235,
@@ -493,7 +497,6 @@ function drawInkDecorations() {
     ctx.restore();
 
 }
-
 
 /* =====================================================
    11. POTENTIOMETER HOUSING
