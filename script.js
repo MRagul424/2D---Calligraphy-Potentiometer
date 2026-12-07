@@ -1,3 +1,7 @@
+============================================================
+FILE: script.js
+============================================================
+
 "use strict";
 
 /* =====================================================
@@ -2448,3 +2452,84 @@ function startEngine() {
 startEngine();
 
 /* ================= END OF SCRIPT ================= */
+
+
+/* =====================================================
+   REALISTIC CHROME MOTOR ASSEMBLY
+===================================================== */
+drawMotor = function (x, y, label, voltage, color) {
+    ctx.save();
+
+    // Deep motor housing with metallic gradient.
+    const shell = ctx.createLinearGradient(x - 90, y - 42, x + 90, y + 42);
+    shell.addColorStop(0, "#071321");
+    shell.addColorStop(0.18, "#49627a");
+    shell.addColorStop(0.32, "#101e2d");
+    shell.addColorStop(0.55, "#253d53");
+    shell.addColorStop(0.78, "#081522");
+    shell.addColorStop(1, "#617b91");
+    roundedRect(x - 96, y - 43, 192, 86, 13, shell, "#8cecff");
+
+    const face = ctx.createLinearGradient(x - 80, y - 31, x + 80, y + 31);
+    face.addColorStop(0, "#10263a");
+    face.addColorStop(.5, "#030a13");
+    face.addColorStop(1, "#1c3850");
+    roundedRect(x - 86, y - 34, 172, 68, 9, face, "rgba(100,220,255,.58)");
+
+    // Cooling fins and their metallic highlights.
+    for (let i = -4; i <= 4; i++) {
+        const fx = x + i * 10;
+        drawLine(fx, y - 29, fx, y + 28, "rgba(150,190,215,.55)", 2);
+        drawLine(fx + 2, y - 28, fx + 2, y + 27, "rgba(0,0,0,.75)", 2);
+    }
+
+    // Front rotor, bearing rings and illuminated center.
+    drawCircle(x - 56, y, 25, "#07111d", "#9fb9cc");
+    drawCircle(x - 56, y, 20, "#263e54", "#d7f7ff");
+    drawCircle(x - 56, y, 14, "#0a1725", color);
+    drawCircle(x - 56, y, 7, "#c9f7ff", "#ffffff");
+    drawCircle(x - 56, y, 3, color);
+
+    // Four visible mounting bolts.
+    [[-82,-29],[-30,-29],[-82,29],[-30,29]].forEach(([dx,dy]) => {
+        drawCircle(x + dx, y + dy, 3.2, "#d7e6f0", "#52748d");
+        drawLine(x + dx - 1.5, y + dy, x + dx + 1.5, y + dy, "#35516a", 1);
+    });
+
+    // Motor identification and live voltage display.
+    drawText(label, x + 27, y - 8, 10, "#d9f6ff", "center", "Orbitron");
+    drawText(voltage.toFixed(2) + " V", x + 27, y + 16, 16, color, "center", "Orbitron");
+
+    // Subtle live indicator.
+    drawCircle(x + 78, y - 21, 3.5, "#4effc3", "#d8fff4");
+    ctx.restore();
+};
+
+/* =====================================================
+   CHROME NEON UPDATE - ACCESSIBILITY & KEYBOARD PAUSE
+===================================================== */
+(function installSpacePauseAndHintSync() {
+    const hint = document.getElementById("instructionText");
+    if (hint) {
+        hint.setAttribute("aria-live", "polite");
+    }
+
+    window.addEventListener("keydown", event => {
+        if (event.code !== "Space" || event.repeat) return;
+        const tag = event.target && event.target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;
+        if (!game || !game.running) return;
+        event.preventDefault();
+        togglePause();
+    }, { passive: false });
+
+    // Make the pause control label reflect the actual state on every transition.
+    const syncPauseLabel = () => {
+        if (UI.pauseButton) UI.pauseButton.textContent = game.paused ? "▶ RESUME" : "Ⅱ PAUSE";
+    };
+    const oldPause = pauseGame;
+    pauseGame = function () { oldPause(); syncPauseLabel(); };
+    const oldResume = resumeGame;
+    resumeGame = function () { oldResume(); syncPauseLabel(); };
+    syncPauseLabel();
+})();

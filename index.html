@@ -1,3 +1,7 @@
+============================================================
+FILE: index.html
+============================================================
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,8 +14,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="style.css">
 
@@ -30,7 +33,7 @@
     <header class="game-header">
 
         <div class="brand">
-            <div class="brand-icon">✦</div>
+            <div class="brand-icon"><img src="assets/images/logo.png" alt="Calligraphy Potentiometer logo"></div>
 
             <div class="brand-info">
                 <h1>CALLIGRAPHY <span>POTENTIOMETER</span></h1>
@@ -69,6 +72,14 @@
 
     </header>
 
+
+    <!-- LIVE HINT: directly below the navbar -->
+    <div class="hint-banner" id="hintBanner">
+        <span class="hint-icon">✦</span>
+        <span class="hint-label">MISSION HINT</span>
+        <p id="instructionText">Select a level, start the mission, then adjust the wiper to match the target voltage.</p>
+        <span class="hint-key">SPACE / PAUSE</span>
+    </div>
 
     <!-- MAIN GAME AREA -->
 
@@ -124,22 +135,7 @@
                 </div>
 
             </section>
-
-
-            <section class="panel-section tip-panel">
-
-                <div class="section-heading">
-                    <span class="section-icon">✧</span>
-                    CONTROL TIP
-                </div>
-
-                <p>
-                    Small adjustments give you better control over the output voltage.
-                </p>
-
-            </section>
-
-        </aside>
+</aside>
 
 
         <!-- CENTER GAME -->
@@ -162,7 +158,7 @@
 
             <div class="canvas-wrapper">
 
-                <canvas id="gameCanvas" width="1000" height="600">
+                <canvas id="gameCanvas" width="1000" height="600" aria-label="Interactive potentiometer simulation">
                     Your browser does not support HTML5 Canvas.
                 </canvas>
 
@@ -263,22 +259,7 @@
                 <p id="progressText">0% COMPLETED</p>
 
             </section>
-
-
-            <section class="panel-section">
-
-                <div class="section-heading">
-                    <span class="section-icon">✦</span>
-                    INSTRUCTIONS
-                </div>
-
-                <p class="instruction-text" id="instructionText">
-                    Adjust Motor B to reach the target voltage.
-                </p>
-
-            </section>
-
-        </aside>
+</aside>
 
     </main>
 
@@ -288,7 +269,7 @@
     <footer class="game-footer">
         <span>G0806 / CALLIGRAPHY POTENTIOMETER</span>
         <span>PRECISION IS POWER</span>
-        <span>NEON EDITION 3.0</span>
+        <span>CHROME NEON EDITION</span>
     </footer>
 
 
@@ -298,9 +279,7 @@
 
         <div class="overlay-content menu-content">
 
-            <div class="menu-emblem">
-                <span>✦</span>
-            </div>
+            <div class="menu-emblem"><img src="assets/images/logo.png" alt="Calligraphy Potentiometer"></div>
 
             <span class="overlay-tag">
                 G0806 / ENGINEERING EXPERIENCE
@@ -441,7 +420,7 @@
                 <p><strong>03.</strong> Adjust Motor B to the target voltage.</p>
                 <p><strong>04.</strong> Keep the output within the tolerance range.</p>
                 <p><strong>05.</strong> Hold the target until the progress completes.</p>
-                <p><strong>KEYBOARD:</strong> Use arrow keys to adjust. Hold Shift for larger adjustments. Home and End move to the limits.</p>
+                <p><strong>KEYBOARD:</strong> Use arrow keys to adjust. Hold Shift for larger adjustments. Home and End move to the limits. Press Space to pause or resume.</p>
 
             </div>
 
@@ -520,3 +499,5 @@
 
 </body>
 </html>
+
+
