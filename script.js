@@ -1,6 +1,5 @@
-============================================================
-FILE: script.js
-============================================================
+
+==================== FILE: script.js ====================
 
 "use strict";
 
@@ -914,6 +913,7 @@ function drawParticles() {
 ===================================================== */
 
 function renderGame() {
+    try {
 
     ctx.clearRect(0, 0, W, H);
 
@@ -958,6 +958,13 @@ function renderGame() {
         "center",
         "Space Grotesk"
     );
+    } catch (error) {
+        console.error("G0806 canvas render error:", error);
+        if (UI.gameState) {
+            UI.gameState.textContent = "DISPLAY WARNING";
+            UI.gameState.classList.add("error");
+        }
+    }
 }
 
 
@@ -1584,10 +1591,12 @@ function selectLevel(level) {
         selectedLevel === 2
     );
 
-    UI.menuLevelInfo.textContent =
-        selectedLevel === 1
-            ? "SELECTED LEVEL 01 / FOUNDATIONS"
-            : "SELECTED LEVEL 02 / MASTER CONTROL";
+    if (UI.menuLevelInfo) {
+        UI.menuLevelInfo.textContent =
+            selectedLevel === 1
+                ? "SELECTED LEVEL 01 / FOUNDATIONS"
+                : "SELECTED LEVEL 02 / MASTER CONTROL";
+    }
 
     resetGame(selectedLevel);
 
@@ -2210,148 +2219,47 @@ function showHint() {
 ===================================================== */
 
 function initializeButtons() {
-
-    // Main menu
-
-    UI.startButton.addEventListener(
-        "click",
-        startMission
-    );
-
-    UI.menuLevelButton.addEventListener(
-        "click",
-        () => {
-            showOverlay("levelSelectOverlay");
-            playTone(450, 0.08);
+    const bind = (element, action) => {
+        if (!element) {
+            console.error("G0806: button element is missing.");
+            return;
         }
-    );
+        element.addEventListener("click", event => {
+            event.preventDefault();
+            try {
+                action();
+            } catch (error) {
+                console.error("G0806 button action failed:", error);
+                setGameState("SYSTEM ERROR", "error");
+                if (UI.headerStatus) UI.headerStatus.textContent = "CHECK CONSOLE";
+            }
+        });
+    };
 
-    UI.settingsButton.addEventListener(
-        "click",
-        () => {
-            showOverlay("settingsOverlay");
-        }
-    );
-
-    UI.instructionsButton.addEventListener(
-        "click",
-        () => {
-            showOverlay("instructionsOverlay");
-        }
-    );
-
-
-    // Level selection
-
-    UI.chooseLevelOne.addEventListener(
-        "click",
-        () => {
-            selectLevel(1);
-        }
-    );
-
-    UI.chooseLevelTwo.addEventListener(
-        "click",
-        () => {
-            selectLevel(2);
-        }
-    );
-
-    UI.levelSelectBackButton.addEventListener(
-        "click",
-        () => {
-            showOverlay("menuOverlay");
-        }
-    );
-
-
-    // Settings and instructions
-
-    UI.settingsBackButton.addEventListener(
-        "click",
-        () => {
-            showOverlay("menuOverlay");
-        }
-    );
-
-    UI.instructionsBackButton.addEventListener(
-        "click",
-        () => {
-            showOverlay("menuOverlay");
-        }
-    );
-
-
-    // Sound
-
-    UI.menuSoundButton.addEventListener(
-        "click",
-        toggleSound
-    );
-
-    UI.settingsSoundButton.addEventListener(
-        "click",
-        toggleSound
-    );
-
-    UI.soundButton.addEventListener(
-        "click",
-        toggleSound
-    );
-
-
-    // Gameplay
-
-    UI.pauseButton.addEventListener(
-        "click",
-        togglePause
-    );
-
-    UI.resumeButton.addEventListener(
-        "click",
-        resumeGame
-    );
-
-    UI.restartButton.addEventListener(
-        "click",
-        () => {
-
-            resetGame(game.level);
-
-            showOverlay("menuOverlay");
-        }
-    );
-
-    UI.hintButton.addEventListener(
-        "click",
-        showHint
-    );
-
-
-    // Menu navigation
-
-    UI.mainMenuButton.addEventListener(
-        "click",
-        returnToMenu
-    );
-
-    UI.pauseMenuButton.addEventListener(
-        "click",
-        returnToMenu
-    );
-
-    UI.resultMenuButton.addEventListener(
-        "click",
-        returnToMenu
-    );
-
-
-    // Results
-
-    UI.nextButton.addEventListener(
-        "click",
-        handleResultAction
-    );
+    bind(UI.startButton, startMission);
+    bind(UI.menuLevelButton, () => showOverlay("levelSelectOverlay"));
+    bind(UI.settingsButton, () => showOverlay("settingsOverlay"));
+    bind(UI.instructionsButton, () => showOverlay("instructionsOverlay"));
+    bind(UI.chooseLevelOne, () => selectLevel(1));
+    bind(UI.chooseLevelTwo, () => selectLevel(2));
+    bind(UI.levelSelectBackButton, () => showOverlay("menuOverlay"));
+    bind(UI.settingsBackButton, () => showOverlay("menuOverlay"));
+    bind(UI.instructionsBackButton, () => showOverlay("menuOverlay"));
+    bind(UI.menuSoundButton, toggleSound);
+    bind(UI.settingsSoundButton, toggleSound);
+    bind(UI.soundButton, toggleSound);
+    bind(UI.pauseButton, togglePause);
+    bind(UI.resumeButton, resumeGame);
+    bind(UI.restartButton, () => {
+        selectedLevel = game.level;
+        resetGame(game.level);
+        showOverlay("menuOverlay");
+    });
+    bind(UI.hintButton, showHint);
+    bind(UI.mainMenuButton, returnToMenu);
+    bind(UI.pauseMenuButton, returnToMenu);
+    bind(UI.resultMenuButton, returnToMenu);
+    bind(UI.nextButton, handleResultAction);
 }
 
 
@@ -2412,44 +2320,51 @@ function animationLoop(timestamp) {
 ===================================================== */
 
 function startEngine() {
-
     initializeCanvas();
 
-    resetGame(1);
-
+    // Bind every button before the first HUD/canvas render.
     initializeButtons();
-
     initializePointerControls();
-
     initializeKeyboardControls();
 
     updateSoundButtons();
-
+    resetGame(1);
     showOverlay("menuOverlay");
 
-    window.addEventListener(
-        "resize",
-        renderGame
-    );
+    window.addEventListener("resize", () => {
+        try { renderGame(); } catch (error) { console.error("Canvas resize render failed:", error); }
+    });
 
-    document.addEventListener(
-        "visibilitychange",
-        () => {
-
-            // Avoid timer jumps when returning to the tab.
-            game.lastFrame = 0;
-        }
-    );
+    document.addEventListener("visibilitychange", () => {
+        game.lastFrame = 0;
+    });
 
     requestAnimationFrame(animationLoop);
 }
 
 
 /* =====================================================
-   START GAME ENGINE
+   START GAME ENGINE - SAFE INITIALIZATION
 ===================================================== */
-
-startEngine();
+let g0806Started = false;
+function bootG0806() {
+    if (g0806Started) return;
+    g0806Started = true;
+    try {
+        startEngine();
+    } catch (error) {
+        console.error("G0806 failed to initialize:", error);
+        const state = document.getElementById("gameState");
+        const header = document.getElementById("headerStatus");
+        if (state) { state.textContent = "SYSTEM ERROR"; state.classList.add("error"); }
+        if (header) header.textContent = "RELOAD / CHECK CONSOLE";
+    }
+}
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootG0806, { once: true });
+} else {
+    bootG0806();
+}
 
 /* ================= END OF SCRIPT ================= */
 
@@ -2518,7 +2433,7 @@ drawMotor = function (x, y, label, voltage, color) {
         if (event.code !== "Space" || event.repeat) return;
         const tag = event.target && event.target.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;
-        if (!game || !game.running) return;
+        if (!game || (!game.running && !game.paused)) return;
         event.preventDefault();
         togglePause();
     }, { passive: false });
