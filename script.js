@@ -1,4 +1,3 @@
-
 /* =====================================================
    G0806 - CALLIGRAPHY POTENTIOMETER
    COMMIT 04 - CANVAS GAME ENGINE
@@ -53,7 +52,12 @@ const UI = {
     levelOne: $("levelOne"),
     levelTwo: $("levelTwo"),
 
-    nextButton: $("nextButton")
+    nextButton: $("nextButton"),
+
+    resultIcon: $("resultIcon"),
+    resultTitle: $("resultTitle"),
+    resultMessage: $("resultMessage"),
+    finalScore: $("finalScore")
 };
 
 
@@ -109,7 +113,14 @@ const game = {
 
     frame: 0,
 
-    lastFrame: 0
+    lastFrame: 0,
+
+    levelDuration: 90,
+    timeRemaining: 90,
+    stableTime: 0,
+    requiredStableTime: 3,
+    levelComplete: false,
+    levelFailed: false
 };
 
 
@@ -1022,6 +1033,15 @@ function animationLoop(timestamp) {
 
         game.animationTime += delta;
 
+        if (
+            game.running &&
+            game.level === 1 &&
+            !game.levelComplete &&
+            !game.levelFailed
+        ) {
+            updateLevelOne(delta);
+        }
+
     }
 
     renderGame();
@@ -1031,8 +1051,6 @@ function animationLoop(timestamp) {
     requestAnimationFrame(animationLoop);
 
 }
-
-
 /* =====================================================
    22. INITIAL GAME DISPLAY
 ===================================================== */
@@ -1053,11 +1071,22 @@ function initializeGame() {
     game.voltageA = 0;
     game.voltageB = 0;
 
-    game.targetVoltage = 5;
+    game.targetVoltage = LEVEL_ONE.targetVoltage;
+
+    game.levelDuration = LEVEL_ONE.duration;
+    game.timeRemaining = LEVEL_ONE.duration;
+    game.requiredStableTime = LEVEL_ONE.holdDuration;
 
     game.wiperPosition = 0.5;
 
     game.animationTime = 0;
+
+    game.levelDuration = 90;
+    game.timeRemaining = 90;
+    game.stableTime = 0;
+    game.requiredStableTime = 3;
+    game.levelComplete = false;
+    game.levelFailed = false;
 
     if (UI.level) {
         UI.level.textContent = "01";
@@ -1123,6 +1152,8 @@ function initializeGame() {
         UI.resultOverlay.classList.add("hidden");
     }
 
+    updateMechanicsHUD();
+    updateLevelOneHUD();
     renderGame();
 
 }
@@ -1157,6 +1188,10 @@ function initializeButtons() {
     if (UI.pauseButton) {
 
         UI.pauseButton.addEventListener("click", () => {
+
+            if (!game.running || game.levelComplete || game.levelFailed) {
+                return;
+            }
 
             game.paused = !game.paused;
 
@@ -1235,6 +1270,20 @@ function initializeButtons() {
 
     }
 
+    if (UI.nextButton) {
+
+        UI.nextButton.addEventListener("click", () => {
+
+            initializeGame();
+
+            if (UI.nextButton) {
+                UI.nextButton.textContent = "PLAY AGAIN";
+            }
+
+        });
+
+    }
+
 }
 
 
@@ -1246,7 +1295,21 @@ function selectLevel(level) {
 
     game.level = level;
 
-    game.targetVoltage = level === 1 ? 5 : 7;
+    game.running = false;
+    game.paused = false;
+    game.levelComplete = false;
+    game.levelFailed = false;
+    game.score = 0;
+    game.stableTime = 0;
+    game.timeRemaining = game.levelDuration;
+
+    game.targetVoltage = level === 1
+        ? LEVEL_ONE.targetVoltage
+        : 7;
+
+    game.levelDuration = LEVEL_ONE.duration;
+    game.timeRemaining = LEVEL_ONE.duration;
+    game.requiredStableTime = LEVEL_ONE.holdDuration;
 
     if (UI.level) {
         UI.level.textContent = String(level).padStart(2, "0");
@@ -1269,11 +1332,29 @@ function selectLevel(level) {
     if (UI.mission) {
 
         UI.mission.textContent = level === 1
-            ? "Explore the potentiometer and understand precision control."
-            : "Prepare for advanced resistance and output balancing.";
+            ? "Reach 5.00 V on Motor B and hold the target steadily for 3 seconds."
+            : "Advanced resistance and output balancing will be available in the next stage.";
 
     }
 
+    if (UI.gameState) {
+        UI.gameState.textContent = "STANDBY";
+    }
+
+    if (UI.startOverlay) {
+        UI.startOverlay.classList.remove("hidden");
+    }
+
+    if (UI.resultOverlay) {
+        UI.resultOverlay.classList.add("hidden");
+    }
+
+    if (UI.pauseButton) {
+        UI.pauseButton.textContent = "PAUSE";
+    }
+
+    updateMechanicsHUD();
+    updateLevelOneHUD();
     renderGame();
 
 }
@@ -1303,17 +1384,13 @@ function startEngine() {
 }
 
 
-/* =====================================================
-   26. RUN ENGINE
-===================================================== */
-
-startEngine();
-
 /* ================= END OF COMMIT 04 ================= */
+
 
 /* =====================================================
    COMMIT 05 - PLAYER CONTROLS & POTENTIOMETER MECHANICS
 ===================================================== */
+
 
 /* ---------- 1. MECHANICS CONFIGURATION ---------- */
 
@@ -1416,12 +1493,26 @@ function updateMechanicsHUD() {
             game.voltageB > 0.1 ? "ACTIVE" : "IDLE";
     }
 
-    if (UI.progress) {
-        UI.progress.style.width =
-            precision + "%";
+    if (UI.progress && game.level === 1) {
+        const objectiveProgress = Math.min(
+            100,
+            (game.stableTime / game.requiredStableTime) * 100
+        );
+
+        UI.progress.style.width = objectiveProgress + "%";
+    } else if (UI.progress) {
+        UI.progress.style.width = precision + "%";
     }
 
-    if (UI.progressText) {
+    if (UI.progressText && game.level === 1) {
+        const objectiveProgress = Math.min(
+            100,
+            (game.stableTime / game.requiredStableTime) * 100
+        );
+
+        UI.progressText.textContent =
+            Math.round(objectiveProgress) + "% MISSION";
+    } else if (UI.progressText) {
         UI.progressText.textContent =
             Math.round(precision) + "% PRECISION";
     }
@@ -1461,6 +1552,8 @@ function setWiperPosition(position) {
 
     updateMechanicsHUD();
 
+    updateLevelOneHUD();
+
     renderGame();
 
 }
@@ -1498,7 +1591,9 @@ function canControlWiper() {
         game.running &&
         !game.paused &&
         UI.startOverlay.classList.contains("hidden") &&
-        UI.resultOverlay.classList.contains("hidden")
+        UI.resultOverlay.classList.contains("hidden") &&
+        !game.levelComplete &&
+        !game.levelFailed
     );
 
 }
@@ -1635,3 +1730,259 @@ function initializeMechanics() {
 
 
 /* ---------- END COMMIT 05 MECHANICS ---------- */
+/* =====================================================
+   COMMIT 06 - LEVEL 1 GAMEPLAY
+===================================================== */
+
+
+/* ---------- LEVEL 1 RULES ---------- */
+
+const LEVEL_ONE = {
+    targetVoltage: 5,
+    tolerance: 0.25,
+    duration: 90,
+    holdDuration: 3,
+    completionScore: 1000,
+    timeBonusPerSecond: 10,
+    precisionBonus: 5
+};
+
+
+/* ---------- FORMAT COUNTDOWN ---------- */
+
+function formatTime(seconds) {
+
+    const safeSeconds = Math.max(0, Math.ceil(seconds));
+
+    const minutes = Math.floor(safeSeconds / 60);
+
+    const remainingSeconds = safeSeconds % 60;
+
+    return (
+        String(minutes).padStart(2, "0") +
+        ":" +
+        String(remainingSeconds).padStart(2, "0")
+    );
+
+}
+
+
+/* ---------- UPDATE LEVEL 1 HUD ---------- */
+
+function updateLevelOneHUD() {
+
+    if (UI.time) {
+        UI.time.textContent = formatTime(game.timeRemaining);
+    }
+
+    if (UI.progress && game.level === 1) {
+
+        const progress = Math.min(
+            100,
+            (game.stableTime / LEVEL_ONE.holdDuration) * 100
+        );
+
+        UI.progress.style.width = progress + "%";
+
+    }
+
+    if (UI.progressText && game.level === 1) {
+
+        const progress = Math.min(
+            100,
+            (game.stableTime / LEVEL_ONE.holdDuration) * 100
+        );
+
+        UI.progressText.textContent =
+            Math.round(progress) + "% MISSION";
+
+    }
+
+}
+
+
+/* ---------- CHECK TARGET VOLTAGE ---------- */
+
+function isLevelOneTargetReached() {
+
+    return Math.abs(
+        game.voltageB - LEVEL_ONE.targetVoltage
+    ) <= LEVEL_ONE.tolerance;
+
+}
+
+
+/* ---------- LEVEL 1 TIMER AND OBJECTIVE ---------- */
+
+function updateLevelOne(delta) {
+
+    if (
+        game.level !== 1 ||
+        game.levelComplete ||
+        game.levelFailed
+    ) {
+        return;
+    }
+
+    const elapsedSeconds = delta / 1000;
+
+    game.timeRemaining = Math.max(
+        0,
+        game.timeRemaining - elapsedSeconds
+    );
+
+    if (isLevelOneTargetReached()) {
+
+        game.stableTime += elapsedSeconds;
+
+        if (UI.instruction) {
+            UI.instruction.textContent =
+                "Target reached! Keep the wiper steady until the hold meter is complete.";
+        }
+
+    } else {
+
+        game.stableTime = 0;
+
+        if (UI.instruction) {
+            UI.instruction.textContent =
+                "Adjust the wiper until Motor B reaches 5.00 V (±0.25 V).";
+        }
+
+    }
+
+    updateLevelOneHUD();
+
+    if (game.stableTime >= LEVEL_ONE.holdDuration) {
+        completeLevelOne();
+        return;
+    }
+
+    if (game.timeRemaining <= 0) {
+        failLevelOne();
+    }
+
+}
+
+
+/* ---------- COMPLETE LEVEL 1 ---------- */
+
+function completeLevelOne() {
+
+    if (game.levelComplete || game.levelFailed) {
+        return;
+    }
+
+    game.levelComplete = true;
+    game.running = false;
+    game.paused = false;
+
+    const timeBonus =
+        Math.ceil(game.timeRemaining) *
+        LEVEL_ONE.timeBonusPerSecond;
+
+    const precisionBonus =
+        Math.round(game.accuracy) *
+        LEVEL_ONE.precisionBonus;
+
+    game.score =
+        LEVEL_ONE.completionScore +
+        timeBonus +
+        precisionBonus;
+
+    if (UI.score) {
+        UI.score.textContent =
+            String(game.score).padStart(4, "0");
+    }
+
+    if (UI.gameState) {
+        UI.gameState.textContent = "LEVEL COMPLETE";
+    }
+
+    if (UI.mission) {
+        UI.mission.textContent =
+            "Level 1 completed! You successfully maintained the target voltage.";
+    }
+
+    showLevelOneResult(
+        true,
+        "MISSION ACCOMPLISHED",
+        "Excellent control! You maintained 5.00 V within the allowed tolerance.",
+        game.score
+    );
+
+}
+
+
+/* ---------- FAIL LEVEL 1 ---------- */
+
+function failLevelOne() {
+
+    if (game.levelComplete || game.levelFailed) {
+        return;
+    }
+
+    game.levelFailed = true;
+    game.running = false;
+    game.paused = false;
+
+    if (UI.gameState) {
+        UI.gameState.textContent = "TIME UP";
+    }
+
+    if (UI.mission) {
+        UI.mission.textContent =
+            "Time expired. Adjust the wiper more accurately and try again.";
+    }
+
+    showLevelOneResult(
+        false,
+        "TIME EXPIRED",
+        "The target voltage was not held for 3 seconds. Restart Level 1 and try again.",
+        game.score
+    );
+
+}
+
+
+/* ---------- RESULT OVERLAY ---------- */
+
+function showLevelOneResult(success, title, message, score) {
+
+    if (UI.resultIcon) {
+        UI.resultIcon.textContent = success ? "✓" : "!";
+    }
+
+    if (UI.resultTitle) {
+        UI.resultTitle.textContent = title;
+    }
+
+    if (UI.resultMessage) {
+        UI.resultMessage.textContent = message;
+    }
+
+    if (UI.finalScore) {
+        UI.finalScore.textContent =
+            String(score).padStart(4, "0");
+    }
+
+    if (UI.nextButton) {
+        UI.nextButton.textContent = "PLAY AGAIN";
+    }
+
+    if (UI.resultOverlay) {
+        UI.resultOverlay.classList.remove("hidden");
+    }
+
+}
+
+
+/* ---------- END COMMIT 06 LEVEL 1 ---------- */
+/* ---------- END COMMIT 05 MECHANICS ---------- */
+
+
+/* =====================================================
+   FINAL STARTUP
+===================================================== */
+
+startEngine();
