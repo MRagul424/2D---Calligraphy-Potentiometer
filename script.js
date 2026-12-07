@@ -1134,23 +1134,25 @@ function initializeGame() {
 
 function initializeButtons() {
 
-    if (UI.startButton) {
+   if (UI.startButton) {
 
-        UI.startButton.addEventListener("click", () => {
+    UI.startButton.addEventListener("click", () => {
 
-            if (UI.startOverlay) {
-                UI.startOverlay.classList.add("hidden");
-            }
+        if (UI.startOverlay) {
+            UI.startOverlay.classList.add("hidden");
+        }
 
-            game.running = true;
+        game.running = true;
 
-            if (UI.gameState) {
-                UI.gameState.textContent = "READY";
-            }
+        if (UI.gameState) {
+            UI.gameState.textContent = "READY";
+        }
 
-        });
+        updateMechanicsHUD();
 
-    }
+    });
+
+}
 
     if (UI.pauseButton) {
 
@@ -1289,6 +1291,8 @@ function startEngine() {
 
     initializeButtons();
 
+    initializeMechanics();
+
     window.addEventListener(
         "resize",
         resizeCanvas
@@ -1306,3 +1310,328 @@ function startEngine() {
 startEngine();
 
 /* ================= END OF COMMIT 04 ================= */
+
+/* =====================================================
+   COMMIT 05 - PLAYER CONTROLS & POTENTIOMETER MECHANICS
+===================================================== */
+
+/* ---------- 1. MECHANICS CONFIGURATION ---------- */
+
+const MECHANICS = {
+    supplyVoltage: 10,
+    trackStart: 328,
+    trackEnd: 672,
+    targetTolerance: 0.25,
+    precisionThreshold: 90
+};
+
+let isDraggingWiper = false;
+
+
+/* ---------- 2. CALCULATE VOLTAGE OUTPUT ---------- */
+
+function calculateVoltage() {
+
+    const position = Math.max(
+        0,
+        Math.min(1, game.wiperPosition)
+    );
+
+    game.voltageB =
+        MECHANICS.supplyVoltage * position;
+
+    game.voltageA =
+        MECHANICS.supplyVoltage - game.voltageB;
+
+}
+
+
+/* ---------- 3. CALCULATE PRECISION ---------- */
+
+function calculatePrecision() {
+
+    const difference = Math.abs(
+        game.voltageB - game.targetVoltage
+    );
+
+    const maximumDifference = Math.max(
+        game.targetVoltage,
+        MECHANICS.supplyVoltage - game.targetVoltage,
+        0.01
+    );
+
+    game.accuracy = Math.max(
+        0,
+        Math.min(
+            100,
+            100 - (difference / maximumDifference) * 100
+        )
+    );
+
+    return game.accuracy;
+
+}
+
+
+/* ---------- 4. UPDATE HUD ---------- */
+
+function updateMechanicsHUD() {
+
+    calculateVoltage();
+
+    const precision = calculatePrecision();
+
+    if (UI.voltageA) {
+        UI.voltageA.textContent =
+            game.voltageA.toFixed(2) + " V";
+    }
+
+    if (UI.voltageB) {
+        UI.voltageB.textContent =
+            game.voltageB.toFixed(2) + " V";
+    }
+
+    if (UI.accuracy) {
+        UI.accuracy.textContent =
+            Math.round(precision) + "%";
+    }
+
+    if (UI.precision) {
+        UI.precision.style.width =
+            precision + "%";
+    }
+
+    if (UI.precisionValue) {
+        UI.precisionValue.textContent =
+            Math.round(precision) + "%";
+    }
+
+    if (UI.motorA) {
+        UI.motorA.textContent =
+            game.voltageA > 0.1 ? "ACTIVE" : "IDLE";
+    }
+
+    if (UI.motorB) {
+        UI.motorB.textContent =
+            game.voltageB > 0.1 ? "ACTIVE" : "IDLE";
+    }
+
+    if (UI.progress) {
+        UI.progress.style.width =
+            precision + "%";
+    }
+
+    if (UI.progressText) {
+        UI.progressText.textContent =
+            Math.round(precision) + "% PRECISION";
+    }
+
+    if (UI.instruction) {
+
+        if (precision >= MECHANICS.precisionThreshold) {
+
+            UI.instruction.textContent =
+                "Excellent! Your output is within the target precision range.";
+
+        } else if (precision >= 60) {
+
+            UI.instruction.textContent =
+                "Good progress! Fine-tune the wiper to reach the target voltage.";
+
+        } else {
+
+            UI.instruction.textContent =
+                "Move the wiper along the resistive track to balance the output.";
+
+        }
+
+    }
+
+}
+
+
+/* ---------- 5. UPDATE WIPER POSITION ---------- */
+
+function setWiperPosition(position) {
+
+    game.wiperPosition = Math.max(
+        0,
+        Math.min(1, position)
+    );
+
+    updateMechanicsHUD();
+
+    renderGame();
+
+}
+
+
+/* ---------- 6. CONVERT POINTER TO TRACK POSITION ---------- */
+
+function getWiperPositionFromPointer(event) {
+
+    const rect = canvas.getBoundingClientRect();
+
+    const canvasX =
+        (event.clientX - rect.left) *
+        (W / rect.width);
+
+    const position = (
+        canvasX - MECHANICS.trackStart
+    ) / (
+        MECHANICS.trackEnd - MECHANICS.trackStart
+    );
+
+    return Math.max(
+        0,
+        Math.min(1, position)
+    );
+
+}
+
+
+/* ---------- 7. CHECK INTERACTION STATE ---------- */
+
+function canControlWiper() {
+
+    return (
+        game.running &&
+        !game.paused &&
+        UI.startOverlay.classList.contains("hidden") &&
+        UI.resultOverlay.classList.contains("hidden")
+    );
+
+}
+
+
+/* ---------- 8. POINTER CONTROLS ---------- */
+
+function initializePointerControls() {
+
+    canvas.style.touchAction = "none";
+
+    canvas.addEventListener("pointerdown", event => {
+
+        if (!canControlWiper()) return;
+
+        isDraggingWiper = true;
+
+        canvas.setPointerCapture(event.pointerId);
+
+        setWiperPosition(
+            getWiperPositionFromPointer(event)
+        );
+
+    });
+
+    canvas.addEventListener("pointermove", event => {
+
+        if (!isDraggingWiper) return;
+
+        if (!canControlWiper()) return;
+
+        setWiperPosition(
+            getWiperPositionFromPointer(event)
+        );
+
+    });
+
+    function stopDragging() {
+
+        isDraggingWiper = false;
+
+    }
+
+    canvas.addEventListener(
+        "pointerup",
+        stopDragging
+    );
+
+    canvas.addEventListener(
+        "pointercancel",
+        stopDragging
+    );
+
+    canvas.addEventListener(
+        "lostpointercapture",
+        stopDragging
+    );
+
+}
+
+
+/* ---------- 9. KEYBOARD CONTROLS ---------- */
+
+function initializeKeyboardControls() {
+
+    window.addEventListener("keydown", event => {
+
+        if (!canControlWiper()) return;
+
+        const step = event.shiftKey ? 0.05 : 0.01;
+
+        if (
+            event.key === "ArrowLeft" ||
+            event.key === "ArrowRight"
+        ) {
+
+            event.preventDefault();
+
+            if (event.key === "ArrowLeft") {
+
+                setWiperPosition(
+                    game.wiperPosition - step
+                );
+
+            }
+
+            if (event.key === "ArrowRight") {
+
+                setWiperPosition(
+                    game.wiperPosition + step
+                );
+
+            }
+
+        }
+
+        if (event.key === "Home") {
+
+            setWiperPosition(0);
+
+        }
+
+        if (event.key === "End") {
+
+            setWiperPosition(1);
+
+        }
+
+    });
+
+}
+
+
+/* ---------- 10. INITIALIZE MECHANICS ---------- */
+
+function initializeMechanics() {
+
+    calculateVoltage();
+
+    updateMechanicsHUD();
+
+    initializePointerControls();
+
+    initializeKeyboardControls();
+
+    if (UI.instruction) {
+
+        UI.instruction.textContent =
+            "Drag the wiper, use the arrow keys or touch the track to adjust the output.";
+
+    }
+
+}
+
+
+/* ---------- END COMMIT 05 MECHANICS ---------- */
