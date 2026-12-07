@@ -1,0 +1,1115 @@
+
+/* ============================================
+   G0806 - CALLIGRAPHY POTENTIOMETER
+   COMMIT 03 - PREMIUM CSS DESIGN
+============================================ */
+
+
+/* ---------- ROOT VARIABLES ---------- */
+
+:root {
+    --bg: #0c1018;
+    --bg2: #121925;
+    --panel: #172130;
+    --panel2: #1d2a3b;
+
+    --gold: #d5ad65;
+    --gold-light: #f3d99c;
+    --gold-dark: #98733d;
+
+    --cream: #f2e5c9;
+    --paper: #dfcba4;
+
+    --text: #f1eadb;
+    --muted: #9ba7b5;
+
+    --green: #58d69a;
+    --red: #ed7777;
+    --blue: #76b9e8;
+
+    --border: rgba(213, 173, 101, 0.22);
+
+    --shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+}
+
+
+/* ---------- GLOBAL RESET ---------- */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    min-height: 100vh;
+    background:
+        radial-gradient(ellipse at 50% 0%, #263044 0%, transparent 55%),
+        linear-gradient(145deg, #0c1018, #101723 55%, #0b1018);
+
+    color: var(--text);
+    font-family: "Rajdhani", sans-serif;
+
+    overflow-x: hidden;
+}
+
+button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+button:focus-visible {
+    outline: 2px solid var(--gold-light);
+    outline-offset: 4px;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+::selection {
+    background: var(--gold);
+    color: #111;
+}
+
+
+/* ---------- MAIN CONTAINER ---------- */
+
+.game-container {
+    width: min(1600px, 100%);
+    min-height: 100vh;
+    margin: auto;
+    padding: 22px 30px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+
+/* ---------- HEADER ---------- */
+
+.game-header {
+    min-height: 88px;
+    padding: 16px 24px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+
+    background: linear-gradient(
+        120deg,
+        rgba(29, 42, 59, 0.95),
+        rgba(18, 27, 41, 0.96)
+    );
+
+    border: 1px solid var(--border);
+    border-radius: 14px;
+
+    box-shadow: var(--shadow);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+.brand-icon {
+    width: 54px;
+    height: 54px;
+
+    display: grid;
+    place-items: center;
+
+    font-family: "Cinzel", serif;
+    font-size: 32px;
+
+    color: var(--gold-light);
+
+    background: linear-gradient(145deg, #44351f, #211b15);
+
+    border: 1px solid var(--gold-dark);
+    border-radius: 12px;
+
+    box-shadow: inset 0 0 15px rgba(213, 173, 101, 0.12);
+}
+
+.brand-info h1 {
+    font-family: "Cinzel", serif;
+    font-size: clamp(15px, 2vw, 23px);
+    font-weight: 800;
+
+    letter-spacing: 2px;
+    color: var(--gold-light);
+}
+
+.brand-info p {
+    margin-top: 5px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    letter-spacing: 2.5px;
+    color: var(--muted);
+}
+
+.header-status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 10px;
+    letter-spacing: 1.3px;
+
+    color: var(--green);
+    white-space: nowrap;
+}
+
+.status-dot {
+    width: 9px;
+    height: 9px;
+
+    background: var(--green);
+    border-radius: 50%;
+
+    box-shadow: 0 0 12px var(--green);
+
+    animation: statusPulse 2s infinite;
+}
+
+@keyframes statusPulse {
+    0%, 100% {
+        opacity: 1;
+        box-shadow: 0 0 12px var(--green);
+    }
+
+    50% {
+        opacity: 0.5;
+        box-shadow: 0 0 3px var(--green);
+    }
+}
+
+
+/* ---------- TOP HUD ---------- */
+
+.top-hud {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+}
+
+.hud-card {
+    min-height: 91px;
+    padding: 16px 20px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+
+    background: linear-gradient(145deg, #1d2a3b, #141e2b);
+
+    border: 1px solid var(--border);
+    border-radius: 12px;
+
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+
+    transition: border-color 0.25s, transform 0.25s;
+}
+
+.hud-card:hover {
+    border-color: rgba(243, 217, 156, 0.55);
+    transform: translateY(-3px);
+}
+
+.hud-label {
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    letter-spacing: 1.5px;
+    color: var(--muted);
+}
+
+.hud-card strong {
+    font-family: "Orbitron", sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+
+    color: var(--gold-light);
+}
+
+
+/* ---------- MAIN LAYOUT ---------- */
+
+.main-layout {
+    display: grid;
+
+    grid-template-columns: minmax(190px, 0.85fr) minmax(0, 2.7fr) minmax(190px, 0.85fr);
+
+    align-items: stretch;
+    gap: 18px;
+
+    min-width: 0;
+}
+
+
+/* ---------- SIDE PANELS ---------- */
+
+.side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    min-width: 0;
+}
+
+.panel-section {
+    padding: 17px;
+
+    background: linear-gradient(150deg, #1b2838, #131d2a);
+
+    border: 1px solid var(--border);
+    border-radius: 12px;
+
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+}
+
+.panel-section h2 {
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 10px;
+
+    letter-spacing: 1.4px;
+    color: var(--gold-light);
+
+    border-bottom: 1px solid rgba(213, 173, 101, 0.16);
+}
+
+.mission-info span {
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    color: var(--gold);
+    letter-spacing: 1px;
+}
+
+.mission-info p {
+    margin-top: 9px;
+
+    font-size: 15px;
+    line-height: 1.5;
+
+    color: var(--text);
+}
+
+
+/* ---------- LEVEL BUTTONS ---------- */
+
+.level-button {
+    width: 100%;
+    min-height: 58px;
+
+    padding: 10px;
+    margin-bottom: 9px;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    text-align: left;
+
+    background: #101925;
+    color: var(--text);
+
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 8px;
+
+    transition: 0.25s;
+}
+
+.level-button > span {
+    min-width: 32px;
+    height: 32px;
+
+    display: grid;
+    place-items: center;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 12px;
+
+    color: var(--gold-light);
+    background: #273448;
+
+    border-radius: 6px;
+}
+
+.level-button div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.level-button strong {
+    font-size: 12px;
+    letter-spacing: 0.7px;
+}
+
+.level-button small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.level-button:hover,
+.level-button.active {
+    background: linear-gradient(100deg, #493920, #272b30);
+    border-color: var(--gold-dark);
+}
+
+.level-button.active > span {
+    background: var(--gold);
+    color: #151515;
+}
+
+
+/* ---------- STATUS ROWS ---------- */
+
+.status-row {
+    padding: 9px 0;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.status-row:last-child {
+    border-bottom: none;
+}
+
+.status-row span {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.status-row strong {
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    color: var(--green);
+    letter-spacing: 0.5px;
+}
+
+
+/* ---------- GAME PANEL ---------- */
+
+.game-panel {
+    min-width: 0;
+    padding: 16px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+
+    background: linear-gradient(145deg, #1b293a, #101925);
+
+    border: 1px solid var(--border);
+    border-radius: 14px;
+
+    box-shadow: var(--shadow);
+}
+
+.game-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.game-panel-header h2 {
+    font-family: "Cinzel", serif;
+    font-size: 16px;
+
+    letter-spacing: 1px;
+    color: var(--gold-light);
+}
+
+.game-panel-header p {
+    margin-top: 5px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 8px;
+
+    letter-spacing: 1.3px;
+    color: var(--muted);
+}
+
+.game-state {
+    padding: 8px 12px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    color: var(--gold-light);
+    background: rgba(213, 173, 101, 0.1);
+
+    border: 1px solid var(--border);
+    border-radius: 6px;
+
+    white-space: nowrap;
+}
+
+
+/* ---------- CANVAS ---------- */
+
+.canvas-wrapper {
+    position: relative;
+    width: 100%;
+
+    overflow: hidden;
+
+    background: #111720;
+
+    border: 2px solid var(--gold-dark);
+    border-radius: 9px;
+
+    box-shadow:
+        inset 0 0 30px rgba(0, 0, 0, 0.45),
+        0 0 20px rgba(213, 173, 101, 0.08);
+}
+
+#gameCanvas {
+    display: block;
+
+    width: 100%;
+    height: auto;
+
+    aspect-ratio: 5 / 3;
+
+    background: #111720;
+
+    touch-action: none;
+}
+
+
+/* ---------- GAME OVERLAYS ---------- */
+
+.game-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 20px;
+
+    background: rgba(9, 13, 19, 0.88);
+
+    backdrop-filter: blur(7px);
+
+    transition: opacity 0.3s, visibility 0.3s;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.overlay-content {
+    width: min(440px, 100%);
+    padding: 30px 24px;
+
+    text-align: center;
+
+    background: linear-gradient(145deg, #263448, #151e2a);
+
+    border: 1px solid var(--gold-dark);
+    border-radius: 14px;
+
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.5);
+
+    animation: overlayEnter 0.5s ease;
+}
+
+@keyframes overlayEnter {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.overlay-symbol {
+    margin-bottom: 13px;
+
+    font-size: 43px;
+    color: var(--gold-light);
+
+    text-shadow: 0 0 20px rgba(213, 173, 101, 0.4);
+}
+
+.overlay-tag {
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    letter-spacing: 2px;
+    color: var(--gold);
+}
+
+.overlay-content h2 {
+    margin: 15px 0;
+
+    font-family: "Cinzel", serif;
+    font-size: clamp(18px, 3vw, 25px);
+
+    line-height: 1.4;
+    color: var(--gold-light);
+}
+
+.overlay-content p {
+    margin-bottom: 23px;
+
+    font-size: 15px;
+    line-height: 1.6;
+
+    color: #c1cbd6;
+}
+
+
+/* ---------- PRIMARY BUTTON ---------- */
+
+.primary-button {
+    min-width: 185px;
+    padding: 13px 23px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+
+    letter-spacing: 1.3px;
+
+    color: #17130d;
+
+    background: linear-gradient(
+        135deg,
+        #f3d99c,
+        #c79a50
+    );
+
+    border: 1px solid #f5dca5;
+    border-radius: 7px;
+
+    box-shadow: 0 5px 18px rgba(213, 173, 101, 0.2);
+
+    transition: 0.25s;
+}
+
+.primary-button:hover {
+    transform: translateY(-3px);
+
+    background: linear-gradient(
+        135deg,
+        #fff0c7,
+        #dfb66f
+    );
+
+    box-shadow: 0 8px 25px rgba(213, 173, 101, 0.35);
+}
+
+.primary-button:active {
+    transform: translateY(0);
+}
+
+
+/* ---------- GAME CONTROLS ---------- */
+
+.game-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.control-button {
+    flex: 1;
+    min-width: 90px;
+
+    padding: 11px 12px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+    font-weight: 600;
+
+    letter-spacing: 0.8px;
+
+    color: var(--text);
+
+    background: #263449;
+
+    border: 1px solid rgba(213, 173, 101, 0.25);
+    border-radius: 7px;
+
+    transition: 0.25s;
+}
+
+.control-button:hover {
+    color: var(--gold-light);
+
+    background: #36465d;
+    border-color: var(--gold);
+    transform: translateY(-2px);
+}
+
+.control-button:active {
+    transform: translateY(0);
+}
+
+
+/* ---------- RIGHT PANEL METERS ---------- */
+
+.meter-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.meter-track {
+    flex: 1;
+    height: 11px;
+
+    overflow: hidden;
+
+    background: #0c1420;
+
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+}
+
+.meter-fill {
+    width: 0%;
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        #a77b39,
+        #f3d99c
+    );
+
+    border-radius: inherit;
+
+    transition: width 0.35s ease;
+}
+
+.meter-container strong {
+    font-family: "Orbitron", sans-serif;
+    font-size: 12px;
+
+    color: var(--gold-light);
+}
+
+.panel-description {
+    margin-top: 12px;
+
+    font-size: 12px;
+    line-height: 1.5;
+
+    color: var(--muted);
+}
+
+
+/* ---------- OUTPUT BOXES ---------- */
+
+.output-box {
+    padding: 12px;
+    margin-bottom: 9px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+
+    background: #101925;
+
+    border: 1px solid rgba(213, 173, 101, 0.13);
+    border-radius: 7px;
+}
+
+.output-box span {
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    color: var(--muted);
+}
+
+.output-box strong {
+    font-family: "Orbitron", sans-serif;
+    font-size: 13px;
+
+    color: var(--blue);
+}
+
+
+/* ---------- PROGRESS BAR ---------- */
+
+.progress-track {
+    height: 9px;
+
+    overflow: hidden;
+
+    background: #0c1420;
+
+    border-radius: 20px;
+}
+
+.progress-fill {
+    width: 0%;
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        #a77b39,
+        #f3d99c
+    );
+
+    border-radius: inherit;
+
+    transition: width 0.4s ease;
+}
+
+#progressText {
+    margin-top: 10px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 9px;
+
+    letter-spacing: 1px;
+    color: var(--gold-light);
+}
+
+
+/* ---------- INSTRUCTIONS ---------- */
+
+.instruction-text {
+    font-size: 14px;
+    line-height: 1.6;
+
+    color: #bdc7d3;
+}
+
+
+/* ---------- RESULT SCORE ---------- */
+
+.result-score {
+    margin: 15px 0 22px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 11px;
+
+    letter-spacing: 1px;
+    color: var(--muted);
+}
+
+.result-score strong {
+    color: var(--gold-light);
+    font-size: 21px;
+}
+
+
+/* ---------- FOOTER ---------- */
+
+.game-footer {
+    min-height: 50px;
+    padding: 12px 18px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    background: rgba(20, 30, 43, 0.8);
+
+    border: 1px solid var(--border);
+    border-radius: 9px;
+
+    font-family: "Orbitron", sans-serif;
+    font-size: 8px;
+
+    letter-spacing: 1.1px;
+    color: var(--muted);
+}
+
+.game-footer span:nth-child(2) {
+    color: var(--gold);
+}
+
+
+/* ---------- SCROLLBAR ---------- */
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #0c1018;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #665333;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--gold-dark);
+}
+
+
+/* ============================================
+   RESPONSIVE DESIGN
+============================================ */
+
+
+/* ---------- TABLETS ---------- */
+
+@media (max-width: 1100px) {
+
+    .game-container {
+        padding: 18px;
+    }
+
+    .main-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
+    }
+
+    .right-panel {
+        grid-column: 1 / -1;
+
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .game-panel {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .left-panel {
+        grid-column: 1;
+        grid-row: 1;
+    }
+}
+
+
+/* ---------- MOBILE ---------- */
+
+@media (max-width: 700px) {
+
+    .game-container {
+        padding: 12px;
+        gap: 14px;
+    }
+
+    .game-header {
+        padding: 13px;
+        min-height: 75px;
+    }
+
+    .brand {
+        gap: 10px;
+    }
+
+    .brand-icon {
+        width: 43px;
+        height: 43px;
+        font-size: 25px;
+    }
+
+    .brand-info h1 {
+        font-size: 13px;
+        letter-spacing: 0.8px;
+    }
+
+    .brand-info p {
+        font-size: 7px;
+        letter-spacing: 1px;
+    }
+
+    .header-status {
+        font-size: 8px;
+        gap: 5px;
+    }
+
+    .top-hud {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 9px;
+    }
+
+    .hud-card {
+        min-height: 73px;
+        padding: 12px;
+    }
+
+    .hud-label {
+        font-size: 8px;
+    }
+
+    .hud-card strong {
+        font-size: 19px;
+    }
+
+    .main-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+    }
+
+    .left-panel {
+        order: 2;
+    }
+
+    .game-panel {
+        order: 1;
+        padding: 11px;
+    }
+
+    .right-panel {
+        order: 3;
+
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .panel-section {
+        padding: 13px;
+    }
+
+    .game-panel-header h2 {
+        font-size: 12px;
+    }
+
+    .game-panel-header p {
+        font-size: 7px;
+    }
+
+    .game-state {
+        font-size: 8px;
+        padding: 6px 8px;
+    }
+
+    .canvas-wrapper {
+        border-width: 1px;
+    }
+
+    .overlay-content {
+        padding: 18px 13px;
+    }
+
+    .overlay-symbol {
+        font-size: 30px;
+        margin-bottom: 8px;
+    }
+
+    .overlay-content h2 {
+        font-size: 17px;
+        margin: 9px 0;
+    }
+
+    .overlay-content p {
+        font-size: 12px;
+        margin-bottom: 14px;
+    }
+
+    .primary-button {
+        min-width: 150px;
+        padding: 11px 15px;
+        font-size: 9px;
+    }
+
+    .game-controls {
+        gap: 7px;
+    }
+
+    .control-button {
+        min-width: calc(50% - 5px);
+        padding: 11px 7px;
+        font-size: 8px;
+    }
+
+    .game-footer {
+        justify-content: center;
+        text-align: center;
+        font-size: 7px;
+    }
+}
+
+
+/* ---------- SMALL MOBILE ---------- */
+
+@media (max-width: 400px) {
+
+    .game-container {
+        padding: 8px;
+    }
+
+    .brand-info h1 {
+        font-size: 11px;
+    }
+
+    .header-status {
+        font-size: 7px;
+    }
+
+    .right-panel {
+        grid-template-columns: 1fr;
+    }
+
+    .game-panel-header h2 {
+        font-size: 10px;
+    }
+
+    .overlay-tag {
+        font-size: 7px;
+    }
+
+    .overlay-content h2 {
+        font-size: 14px;
+    }
+
+    .overlay-content p {
+        font-size: 11px;
+    }
+
+}
+
+
+/* ---------- REDUCED MOTION ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+}
