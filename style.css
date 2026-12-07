@@ -1489,3 +1489,23 @@ button:disabled {
         transition-duration: 0.01ms !important;
     }
 }
+:root {
+    --font-heading: 'Sora', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-artistic: 'Playfair Display', serif;
+}
+
+body {
+    font-family: var(--font-body);
+}
+
+h1, h2, h3, h4,
+button,
+.game-title,
+.game-state {
+    font-family: var(--font-heading);
+}
+
+.artistic-text {
+    font-family: var(--font-artistic);
+}
