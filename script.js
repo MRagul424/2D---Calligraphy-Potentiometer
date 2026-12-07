@@ -1,6 +1,6 @@
 /* =====================================================
    G0806 - CALLIGRAPHY POTENTIOMETER
-   COMMIT 08 - ANIMATIONS, COLLISION & SOUND
+   COMMIT 09 - GAME STATES, RESULTS & UI POLISH
 ===================================================== */
 
 "use strict";
@@ -65,10 +65,7 @@ const UI = {
 ===================================================== */
 
 const CONFIG = {
-    background: "#171d24",
     parchment: "#e9d7b1",
-    parchmentDark: "#b99866",
-    ink: "#34251d",
     gold: "#c69a50",
     goldLight: "#f0d49b",
     green: "#4caa75",
@@ -157,8 +154,7 @@ const game = {
 
     particles: [],
 
-    lastErrorSound: 0,
-    lastStage: -1
+    lastErrorSound: 0
 };
 
 let isDraggingWiper = false;
@@ -166,7 +162,28 @@ let audioContext = null;
 
 
 /* =====================================================
-   4. CANVAS INITIALIZATION
+   4. GAME STATE DISPLAY
+===================================================== */
+
+function setGameState(label, stateClass = "") {
+    if (!UI.gameState) return;
+
+    UI.gameState.textContent = label;
+
+    UI.gameState.classList.remove(
+        "running",
+        "paused",
+        "error"
+    );
+
+    if (stateClass) {
+        UI.gameState.classList.add(stateClass);
+    }
+}
+
+
+/* =====================================================
+   5. CANVAS INITIALIZATION
 ===================================================== */
 
 function initializeCanvas() {
@@ -185,17 +202,14 @@ function resizeCanvas() {
 
 
 /* =====================================================
-   5. DRAWING UTILITIES
+   6. DRAWING UTILITIES
 ===================================================== */
 
 function roundedRect(
     x, y, width, height, radius, fill, stroke
 ) {
     ctx.beginPath();
-
-    ctx.roundRect(
-        x, y, width, height, radius
-    );
+    ctx.roundRect(x, y, width, height, radius);
 
     if (fill) {
         ctx.fillStyle = fill;
@@ -213,7 +227,7 @@ function drawText(
     x,
     y,
     size = 16,
-    color = CONFIG.ink,
+    color = "#34251d",
     align = "center",
     font = "Rajdhani"
 ) {
@@ -226,7 +240,6 @@ function drawText(
 
 function drawLine(x1, y1, x2, y2, color, width = 2) {
     ctx.beginPath();
-
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
 
@@ -251,13 +264,11 @@ function drawCircle(x, y, radius, color, stroke) {
 
 
 /* =====================================================
-   6. BACKGROUND
+   7. BACKGROUND
 ===================================================== */
 
 function drawBackground() {
-    const gradient = ctx.createLinearGradient(
-        0, 0, 0, H
-    );
+    const gradient = ctx.createLinearGradient(0, 0, 0, H);
 
     gradient.addColorStop(0, "#252b32");
     gradient.addColorStop(1, "#10151b");
@@ -269,112 +280,33 @@ function drawBackground() {
     ctx.lineWidth = 1;
 
     for (let x = 0; x < W; x += 40) {
-        drawLine(
-            x, 0, x, H,
-            "rgba(218,190,139,0.045)"
-        );
+        drawLine(x, 0, x, H, "rgba(218,190,139,0.045)");
     }
 
     for (let y = 0; y < H; y += 40) {
-        drawLine(
-            0, y, W, y,
-            "rgba(218,190,139,0.045)"
-        );
+        drawLine(0, y, W, y, "rgba(218,190,139,0.045)");
     }
 
-    roundedRect(
-        14, 14, W - 28, H - 28,
-        12, null, "#927446"
-    );
-
-    roundedRect(
-        21, 21, W - 42, H - 42,
-        9, null, "rgba(235,205,150,0.2)"
-    );
+    roundedRect(14, 14, W - 28, H - 28, 12, null, "#927446");
+    roundedRect(21, 21, W - 42, H - 42, 9, null, "rgba(235,205,150,0.2)");
 }
 
 
 /* =====================================================
-   7. CORNER DECORATIONS
+   8. DECORATIONS
 ===================================================== */
 
 function drawCornerDecorations() {
-    const corners = [
+    [
         [36, 36],
         [W - 36, 36],
         [36, H - 36],
         [W - 36, H - 36]
-    ];
-
-    corners.forEach(([x, y]) => {
+    ].forEach(([x, y]) => {
         drawCircle(x, y, 6, CONFIG.gold);
         drawCircle(x, y, 2, "#fff0c7");
     });
 }
-
-
-/* =====================================================
-   8. PARCHMENT WORKSPACE
-===================================================== */
-
-function drawParchment() {
-    const gradient = ctx.createLinearGradient(
-        0, 0, W, H
-    );
-
-    gradient.addColorStop(0, "#f0dfbc");
-    gradient.addColorStop(0.5, "#e4d0a9");
-    gradient.addColorStop(1, "#cdb48a");
-
-    roundedRect(
-        55, 65, 890, 470,
-        12, gradient, "#a6814b"
-    );
-
-    roundedRect(
-        67, 77, 866, 446,
-        8, null, "rgba(104,72,38,0.45)"
-    );
-
-    for (let i = 0; i < 110; i++) {
-        const x = 75 + (i * 83) % 850;
-        const y = 85 + (i * 47) % 430;
-
-        drawCircle(
-            x, y, 1,
-            "rgba(105,74,39,0.10)"
-        );
-    }
-}
-
-
-/* =====================================================
-   9. CHAMBER HEADER
-===================================================== */
-
-function drawChamberHeader() {
-    drawText(
-        "THE ART OF PRECISION",
-        W / 2, 101, 23,
-        "#503821", "center", "Cinzel"
-    );
-
-    drawText(
-        "CALLIGRAPHY ENGINEERING CHAMBER",
-        W / 2, 129, 11,
-        "#82623c", "center", "Orbitron"
-    );
-
-    drawLine(
-        280, 147, 720, 147,
-        "#9c7848", 1.5
-    );
-}
-
-
-/* =====================================================
-   10. CALLIGRAPHY DECORATIONS
-===================================================== */
 
 function drawInkDecorations() {
     ctx.save();
@@ -382,7 +314,6 @@ function drawInkDecorations() {
 
     ctx.beginPath();
     ctx.moveTo(100, 190);
-
     ctx.bezierCurveTo(145, 145, 180, 235, 130, 250);
     ctx.bezierCurveTo(95, 265, 105, 205, 150, 205);
 
@@ -392,10 +323,8 @@ function drawInkDecorations() {
 
     ctx.beginPath();
     ctx.moveTo(900, 190);
-
     ctx.bezierCurveTo(855, 145, 820, 235, 870, 250);
     ctx.bezierCurveTo(905, 265, 895, 205, 850, 205);
-
     ctx.stroke();
 
     for (let i = 0; i < 5; i++) {
@@ -410,30 +339,60 @@ function drawInkDecorations() {
 
 
 /* =====================================================
+   9. PARCHMENT WORKSPACE
+===================================================== */
+
+function drawParchment() {
+    const gradient = ctx.createLinearGradient(0, 0, W, H);
+
+    gradient.addColorStop(0, "#f0dfbc");
+    gradient.addColorStop(0.5, "#e4d0a9");
+    gradient.addColorStop(1, "#cdb48a");
+
+    roundedRect(55, 65, 890, 470, 12, gradient, "#a6814b");
+    roundedRect(67, 77, 866, 446, 8, null, "rgba(104,72,38,0.45)");
+
+    for (let i = 0; i < 110; i++) {
+        const x = 75 + (i * 83) % 850;
+        const y = 85 + (i * 47) % 430;
+
+        drawCircle(x, y, 1, "rgba(105,74,39,0.10)");
+    }
+}
+
+
+/* =====================================================
+   10. CHAMBER HEADER
+===================================================== */
+
+function drawChamberHeader() {
+    drawText("THE ART OF PRECISION", 500, 101, 23, "#503821", "center", "Cinzel");
+
+    drawText(
+        "CALLIGRAPHY ENGINEERING CHAMBER",
+        500, 129, 11, "#82623c", "center", "Orbitron"
+    );
+
+    drawLine(280, 147, 720, 147, "#9c7848", 1.5);
+}
+
+
+/* =====================================================
    11. POTENTIOMETER HOUSING
 ===================================================== */
 
 function drawPotentiometerHousing() {
-    roundedRect(
-        220, 190, 560, 190,
-        13, "#473a2b", "#88663b"
-    );
-
-    roundedRect(
-        233, 203, 534, 164,
-        9, "#292c2b", "#c49b5c"
-    );
+    roundedRect(220, 190, 560, 190, 13, "#473a2b", "#88663b");
+    roundedRect(233, 203, 534, 164, 9, "#292c2b", "#c49b5c");
 
     drawText(
         "PRECISION POTENTIOMETER",
-        500, 223, 15,
-        CONFIG.goldLight, "center", "Orbitron"
+        500, 223, 15, CONFIG.goldLight, "center", "Orbitron"
     );
 
     drawText(
         "VARIABLE RESISTANCE CONTROL",
-        500, 246, 10,
-        "#c5b18b", "center", "Rajdhani"
+        500, 246, 10, "#c5b18b", "center", "Rajdhani"
     );
 }
 
@@ -453,9 +412,7 @@ function drawResistiveTrack() {
         6, "#171b1b", "#b18a50"
     );
 
-    const gradient = ctx.createLinearGradient(
-        startX, 0, endX, 0
-    );
+    const gradient = ctx.createLinearGradient(startX, 0, endX, 0);
 
     gradient.addColorStop(0, "#8a633c");
     gradient.addColorStop(0.5, "#d1ae72");
@@ -477,18 +434,13 @@ function drawResistiveTrack() {
         );
 
         if (i % 2 === 0) {
-            drawText(
-                `${i * 10}%`,
-                x, trackY + 43,
-                10, "#55432d"
-            );
+            drawText(`${i * 10}%`, x, trackY + 43, 10, "#55432d");
         }
     }
 
     drawText(
         "RESISTIVE ELEMENT",
-        500, 357, 10,
-        "#e4ca9c", "center", "Orbitron"
+        500, 357, 10, "#e4ca9c", "center", "Orbitron"
     );
 }
 
@@ -498,10 +450,7 @@ function drawResistiveTrack() {
 ===================================================== */
 
 function drawWiper() {
-    const position = Math.max(
-        0,
-        Math.min(1, game.wiperPosition)
-    );
+    const position = Math.max(0, Math.min(1, game.wiperPosition));
 
     const x = MECHANICS.trackStart +
         (MECHANICS.trackEnd - MECHANICS.trackStart) * position;
@@ -512,31 +461,20 @@ function drawWiper() {
     ctx.save();
 
     ctx.shadowColor = "#ffd783";
-    ctx.shadowBlur = 8 + pulse * 8;
+    ctx.shadowBlur = 8 + pulse * 8 + game.voltagePulse * 12;
 
-    drawLine(
-        x, 266, x, 283,
-        "#e7c27f", 5
-    );
-
-    drawCircle(
-        x, 295, 9,
-        "#e6c17e", "#513b22"
-    );
+    drawLine(x, 266, x, 283, "#e7c27f", 5);
+    drawCircle(x, 295, 9, "#e6c17e", "#513b22");
 
     ctx.restore();
 
     drawCircle(x, 295, 3, "#fff0c5");
 
-    roundedRect(
-        x - 37, 258, 74, 22,
-        5, "#30261c", "#b78d4f"
-    );
+    roundedRect(x - 37, 258, 74, 22, 5, "#30261c", "#b78d4f");
 
     drawText(
         `${Math.round(position * 100)}%`,
-        x, 269, 10,
-        "#f2d9a6", "center", "Orbitron"
+        x, 269, 10, "#f2d9a6", "center", "Orbitron"
     );
 }
 
@@ -565,108 +503,54 @@ function drawOutputConnections() {
 ===================================================== */
 
 function drawMotor(x, y, label, voltage, color) {
-    roundedRect(
-        x - 92, y - 42, 184, 84,
-        9, "#31352f", "#b48c50"
-    );
+    roundedRect(x - 92, y - 42, 184, 84, 9, "#31352f", "#b48c50");
+    roundedRect(x - 83, y - 33, 166, 66, 6, "#1c2425", "#77613d");
 
-    roundedRect(
-        x - 83, y - 33, 166, 66,
-        6, "#1c2425", "#77613d"
-    );
-
-    drawCircle(
-        x - 54, y, 19,
-        "#342d22", "#c59b5a"
-    );
-
+    drawCircle(x - 54, y, 19, "#342d22", "#c59b5a");
     drawCircle(x - 54, y, 10, "#d5b375");
 
-    drawLine(
-        x - 54, y - 13,
-        x - 54, y + 13,
-        "#614a2d", 2
-    );
+    drawLine(x - 54, y - 13, x - 54, y + 13, "#614a2d", 2);
+    drawLine(x - 67, y, x - 41, y, "#614a2d", 2);
 
-    drawLine(
-        x - 67, y,
-        x - 41, y,
-        "#614a2d", 2
-    );
-
-    drawText(
-        label, x + 17, y - 12,
-        11, CONFIG.goldLight, "center", "Orbitron"
-    );
-
-    drawText(
-        voltage.toFixed(2) + " V",
-        x + 17, y + 13,
-        17, color, "center", "Orbitron"
-    );
+    drawText(label, x + 17, y - 12, 11, CONFIG.goldLight, "center", "Orbitron");
+    drawText(voltage.toFixed(2) + " V", x + 17, y + 13, 17, color, "center", "Orbitron");
 }
-
-
-/* =====================================================
-   16. TWIN MOTOR SYSTEM
-===================================================== */
 
 function drawTwinMotors() {
-    drawMotor(
-        280, 455,
-        "MOTOR A",
-        game.voltageA,
-        "#76b9e8"
-    );
-
-    drawMotor(
-        720, 455,
-        "MOTOR B",
-        game.voltageB,
-        "#58d69a"
-    );
+    drawMotor(280, 455, "MOTOR A", game.voltageA, "#76b9e8");
+    drawMotor(720, 455, "MOTOR B", game.voltageB, "#58d69a");
 }
 
 
 /* =====================================================
-   17. TARGET VOLTAGE PANEL
+   16. TARGET PANEL
 ===================================================== */
 
 function drawTargetPanel() {
-    roundedRect(
-        390, 400, 220, 85,
-        9, "#443522", "#b38a4b"
-    );
+    roundedRect(390, 400, 220, 85, 9, "#443522", "#b38a4b");
 
-    drawText(
-        "TARGET VOLTAGE",
-        500, 424, 10,
-        "#e8ca91", "center", "Orbitron"
-    );
+    drawText("TARGET VOLTAGE", 500, 424, 10, "#e8ca91", "center", "Orbitron");
 
     drawText(
         game.targetVoltage.toFixed(2) + " V",
-        500, 457, 23,
-        "#f3d99c", "center", "Orbitron"
+        500, 457, 23, "#f3d99c", "center", "Orbitron"
     );
 }
 
 
 /* =====================================================
-   18. ENERGY INDICATORS
+   17. ENERGY INDICATORS
 ===================================================== */
 
 function drawEnergyIndicators() {
     const pulse = 0.5 +
         Math.sin(game.animationTime * 0.003) * 0.3;
 
-    const points = [
+    [
         [280, 420],
         [500, 415],
         [720, 420]
-    ];
-
-    points.forEach(([x, y], i) => {
+    ].forEach(([x, y], i) => {
         drawCircle(
             x, y, 9 + pulse * 3,
             i === 1
@@ -678,14 +562,13 @@ function drawEnergyIndicators() {
 
 
 /* =====================================================
-   19. PARTICLE SYSTEM
+   18. PARTICLES
 ===================================================== */
 
 function createParticles(x, y, amount = 8) {
     for (let i = 0; i < amount; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 0.5 + Math.random() * 2;
-
         const life = 500 + Math.random() * 400;
 
         game.particles.push({
@@ -712,13 +595,12 @@ function updateParticles(delta) {
 
 function drawParticles() {
     game.particles.forEach(particle => {
-        const alpha = Math.max(
+        ctx.save();
+
+        ctx.globalAlpha = Math.max(
             0,
             particle.life / particle.maxLife
         );
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
 
         drawCircle(
             particle.x,
@@ -733,7 +615,7 @@ function drawParticles() {
 
 
 /* =====================================================
-   20. VISUAL EFFECTS
+   19. VISUAL EFFECTS
 ===================================================== */
 
 function updateVisualEffects(delta) {
@@ -766,25 +648,21 @@ function drawVisualEffects() {
 
 
 /* =====================================================
-   21. FOOTER
+   20. CANVAS FOOTER
 ===================================================== */
 
 function drawCanvasFooter() {
-    drawLine(
-        120, 505, 880, 505,
-        "rgba(105,76,43,0.5)", 1
-    );
+    drawLine(120, 505, 880, 505, "rgba(105,76,43,0.5)", 1);
 
     drawText(
         "PRECISION  •  BALANCE  •  CONTROL",
-        500, 519, 11,
-        "#755938", "center", "Orbitron"
+        500, 519, 11, "#755938", "center", "Orbitron"
     );
 }
 
 
 /* =====================================================
-   22. COMPLETE RENDERER
+   21. COMPLETE RENDERER
 ===================================================== */
 
 function renderGame() {
@@ -809,7 +687,7 @@ function renderGame() {
     drawCanvasFooter();
 }
 /* =====================================================
-   23. VOLTAGE CALCULATION
+   22. VOLTAGE CALCULATION
 ===================================================== */
 
 function calculateVoltage() {
@@ -818,16 +696,13 @@ function calculateVoltage() {
         Math.min(1, game.wiperPosition)
     );
 
-    game.voltageB =
-        MECHANICS.supplyVoltage * position;
-
-    game.voltageA =
-        MECHANICS.supplyVoltage - game.voltageB;
+    game.voltageB = MECHANICS.supplyVoltage * position;
+    game.voltageA = MECHANICS.supplyVoltage - game.voltageB;
 }
 
 
 /* =====================================================
-   24. PRECISION CALCULATION
+   23. PRECISION CALCULATION
 ===================================================== */
 
 function calculatePrecision() {
@@ -854,7 +729,7 @@ function calculatePrecision() {
 
 
 /* =====================================================
-   25. TARGET CHECK
+   24. TARGET CHECKS
 ===================================================== */
 
 function getCurrentTolerance() {
@@ -869,9 +744,15 @@ function isTargetReached() {
     ) <= getCurrentTolerance();
 }
 
+function isLevelTwoTargetReached() {
+    return Math.abs(
+        game.voltageB - game.targetVoltage
+    ) <= LEVEL_TWO.tolerance;
+}
+
 
 /* =====================================================
-   26. AUDIO ENGINE
+   25. AUDIO ENGINE
 ===================================================== */
 
 function getAudioContext() {
@@ -932,7 +813,7 @@ function playTone(
 
 
 /* =====================================================
-   27. GAME SOUND EFFECTS
+   26. SOUND EFFECTS
 ===================================================== */
 
 function playSuccessSound() {
@@ -965,7 +846,7 @@ function playStageSound() {
 
 
 /* =====================================================
-   28. COLLISION / ERROR DETECTION
+   27. CONTROL ERROR FEEDBACK
 ===================================================== */
 
 function checkControlError() {
@@ -981,7 +862,6 @@ function checkControlError() {
 
         const now = performance.now();
 
-        // Avoid repeating the warning sound on every pointer event.
         if (
             game.sound &&
             now - game.lastErrorSound >= MECHANICS.soundCooldown
@@ -994,7 +874,7 @@ function checkControlError() {
 
 
 /* =====================================================
-   29. MECHANICS HUD
+   28. MECHANICS HUD
 ===================================================== */
 
 function updateMechanicsHUD() {
@@ -1018,8 +898,7 @@ function updateMechanicsHUD() {
     }
 
     if (UI.precision) {
-        UI.precision.style.width =
-            precision + "%";
+        UI.precision.style.width = precision + "%";
     }
 
     if (UI.precisionValue) {
@@ -1037,7 +916,7 @@ function updateMechanicsHUD() {
             game.voltageB > 0.1 ? "ACTIVE" : "IDLE";
     }
 
-    if (UI.instruction && game.running) {
+    if (UI.instruction && game.running && !game.paused) {
         if (isTargetReached()) {
             UI.instruction.textContent =
                 "Excellent! Target voltage reached. Keep the wiper steady.";
@@ -1053,7 +932,7 @@ function updateMechanicsHUD() {
 
 
 /* =====================================================
-   30. TIME FORMAT
+   29. TIME FORMAT
 ===================================================== */
 
 function formatTime(seconds) {
@@ -1074,7 +953,7 @@ function formatTime(seconds) {
 
 
 /* =====================================================
-   31. LEVEL HUD
+   30. LEVEL HUD
 ===================================================== */
 
 function updateLevelHUD() {
@@ -1096,8 +975,7 @@ function updateLevelHUD() {
     if (game.level === 1) {
         const progress = Math.min(
             100,
-            game.stableTime /
-            LEVEL_ONE.holdDuration * 100
+            game.stableTime / LEVEL_ONE.holdDuration * 100
         );
 
         if (UI.progress) {
@@ -1109,14 +987,13 @@ function updateLevelHUD() {
                 Math.round(progress) + "% MISSION";
         }
     } else {
-        const stageProgress = Math.min(
+        const progress = Math.min(
             100,
             game.levelTwoCompletedStages / 3 * 100
         );
 
         if (UI.progress) {
-            UI.progress.style.width =
-                stageProgress + "%";
+            UI.progress.style.width = progress + "%";
         }
 
         if (UI.progressText) {
@@ -1128,11 +1005,13 @@ function updateLevelHUD() {
 
 
 /* =====================================================
-   32. WIPER CONTROL
+   31. WIPER CONTROL
 ===================================================== */
 
 function setWiperPosition(position) {
-    if (!Number.isFinite(position)) return;
+    if (!Number.isFinite(position) || !canControlWiper()) {
+        return;
+    }
 
     const nextPosition = Math.max(
         0,
@@ -1145,11 +1024,8 @@ function setWiperPosition(position) {
 
     if (movement <= 0.0001) return;
 
-    game.previousWiperPosition =
-        game.wiperPosition;
-
+    game.previousWiperPosition = game.wiperPosition;
     game.wiperVelocity = movement;
-
     game.wiperPosition = nextPosition;
 
     calculateVoltage();
@@ -1160,13 +1036,12 @@ function setWiperPosition(position) {
     );
 
     if (movement > 0.025) {
-        createParticles(
+        const particleX =
             MECHANICS.trackStart +
             game.wiperPosition *
-            (MECHANICS.trackEnd - MECHANICS.trackStart),
-            295,
-            3
-        );
+            (MECHANICS.trackEnd - MECHANICS.trackStart);
+
+        createParticles(particleX, 295, 3);
     }
 
     checkControlError();
@@ -1178,31 +1053,7 @@ function setWiperPosition(position) {
 
 
 /* =====================================================
-   33. POINTER POSITION
-===================================================== */
-
-function getWiperPositionFromPointer(event) {
-    const rect = canvas.getBoundingClientRect();
-
-    if (!rect.width) return game.wiperPosition;
-
-    const canvasX =
-        (event.clientX - rect.left) *
-        (W / rect.width);
-
-    return Math.max(
-        0,
-        Math.min(
-            1,
-            (canvasX - MECHANICS.trackStart) /
-            (MECHANICS.trackEnd - MECHANICS.trackStart)
-        )
-    );
-}
-
-
-/* =====================================================
-   34. CONTROL PERMISSION
+   32. CONTROL PERMISSION
 ===================================================== */
 
 function canControlWiper() {
@@ -1218,7 +1069,32 @@ function canControlWiper() {
 
 
 /* =====================================================
-   35. POINTER CONTROLS
+   33. POINTER POSITION
+===================================================== */
+
+function getWiperPositionFromPointer(event) {
+    const rect = canvas.getBoundingClientRect();
+
+    if (!rect.width) {
+        return game.wiperPosition;
+    }
+
+    const canvasX =
+        (event.clientX - rect.left) * (W / rect.width);
+
+    return Math.max(
+        0,
+        Math.min(
+            1,
+            (canvasX - MECHANICS.trackStart) /
+            (MECHANICS.trackEnd - MECHANICS.trackStart)
+        )
+    );
+}
+
+
+/* =====================================================
+   34. POINTER CONTROLS
 ===================================================== */
 
 function initializePointerControls() {
@@ -1257,7 +1133,7 @@ function initializePointerControls() {
 
 
 /* =====================================================
-   36. KEYBOARD CONTROLS
+   35. KEYBOARD CONTROLS
 ===================================================== */
 
 function initializeKeyboardControls() {
@@ -1272,15 +1148,10 @@ function initializeKeyboardControls() {
         ) {
             event.preventDefault();
 
-            if (event.key === "ArrowLeft") {
-                setWiperPosition(
-                    game.wiperPosition - step
-                );
-            } else {
-                setWiperPosition(
-                    game.wiperPosition + step
-                );
-            }
+            setWiperPosition(
+                game.wiperPosition +
+                (event.key === "ArrowLeft" ? -step : step)
+            );
         }
 
         if (event.key === "Home") {
@@ -1295,7 +1166,7 @@ function initializeKeyboardControls() {
 
 
 /* =====================================================
-   37. MECHANICS INITIALIZATION
+   36. MECHANICS INITIALIZATION
 ===================================================== */
 
 function initializeMechanics() {
@@ -1310,8 +1181,10 @@ function initializeMechanics() {
             "Drag the wiper, use arrow keys or touch the track to adjust the output.";
     }
 }
+
+
 /* =====================================================
-   38. LEVEL 1 GAMEPLAY
+   37. LEVEL 1 GAMEPLAY
 ===================================================== */
 
 function updateLevelOne(delta) {
@@ -1360,7 +1233,7 @@ function updateLevelOne(delta) {
 
 
 /* =====================================================
-   39. COMPLETE LEVEL 1
+   38. LEVEL 1 COMPLETION
 ===================================================== */
 
 function completeLevelOne() {
@@ -1388,20 +1261,23 @@ function completeLevelOne() {
             "Level 1 completed! You successfully maintained the target voltage.";
     }
 
-    if (UI.gameState) {
-        UI.gameState.textContent = "LEVEL COMPLETE";
-    }
+    setGameState("LEVEL COMPLETE");
 
     if (UI.nextButton) {
         UI.nextButton.textContent = "NEXT LEVEL";
     }
 
+    if (UI.pauseButton) {
+        UI.pauseButton.textContent = "PAUSE";
+    }
+
+    createParticles(500, 295, 25);
     playSuccessSound();
 
     showResult(
         true,
         "MISSION ACCOMPLISHED",
-        "Excellent control! You maintained 5.00 V within the allowed tolerance.",
+        "Excellent control! You maintained 5.00 V within the allowed tolerance. Level 2 is now ready!",
         game.score
     );
 
@@ -1410,7 +1286,7 @@ function completeLevelOne() {
 
 
 /* =====================================================
-   40. FAIL LEVEL 1
+   39. LEVEL 1 FAILURE
 ===================================================== */
 
 function failLevelOne() {
@@ -1420,9 +1296,7 @@ function failLevelOne() {
     game.running = false;
     game.paused = false;
 
-    if (UI.gameState) {
-        UI.gameState.textContent = "TIME UP";
-    }
+    setGameState("TIME UP", "error");
 
     if (UI.mission) {
         UI.mission.textContent =
@@ -1433,25 +1307,27 @@ function failLevelOne() {
         UI.nextButton.textContent = "RETRY LEVEL";
     }
 
+    if (UI.pauseButton) {
+        UI.pauseButton.textContent = "PAUSE";
+    }
+
     playFailureSound();
 
     showResult(
         false,
         "TIME EXPIRED",
-        "The target voltage was not held for 3 seconds. Retry Level 1.",
+        "The target voltage was not held for 3 seconds. Retry Level 1 and try again.",
         game.score
     );
 }
 
 
 /* =====================================================
-   41. LEVEL 2 HUD
+   40. LEVEL 2 HUD
 ===================================================== */
 
 function updateLevelTwoHUD() {
-    const stage = LEVEL_TWO.stages[
-        game.levelTwoStage
-    ];
+    const stage = LEVEL_TWO.stages[game.levelTwoStage];
 
     if (!stage) return;
 
@@ -1473,18 +1349,7 @@ function updateLevelTwoHUD() {
 
 
 /* =====================================================
-   42. LEVEL 2 TARGET CHECK
-===================================================== */
-
-function isLevelTwoTargetReached() {
-    return Math.abs(
-        game.voltageB - game.targetVoltage
-    ) <= LEVEL_TWO.tolerance;
-}
-
-
-/* =====================================================
-   43. LEVEL 2 GAMEPLAY
+   41. LEVEL 2 GAMEPLAY
 ===================================================== */
 
 function updateLevelTwo(delta) {
@@ -1533,11 +1398,19 @@ function updateLevelTwo(delta) {
 
 
 /* =====================================================
-   44. COMPLETE LEVEL 2 STAGE
+   42. LEVEL 2 STAGE COMPLETION
 ===================================================== */
 
 function completeLevelTwoStage() {
     if (game.levelComplete || game.levelFailed) return;
+
+    const stagePrecisionBonus =
+        Math.round(game.accuracy) *
+        LEVEL_TWO.precisionBonus;
+
+    game.score +=
+        LEVEL_TWO.stageScore +
+        stagePrecisionBonus;
 
     game.levelTwoCompletedStages++;
     game.stableTime = 0;
@@ -1553,9 +1426,7 @@ function completeLevelTwoStage() {
 
     game.levelTwoStage++;
 
-    const nextStage = LEVEL_TWO.stages[
-        game.levelTwoStage
-    ];
+    const nextStage = LEVEL_TWO.stages[game.levelTwoStage];
 
     game.targetVoltage = nextStage.targetVoltage;
 
@@ -1570,7 +1441,7 @@ function completeLevelTwoStage() {
 
 
 /* =====================================================
-   45. COMPLETE LEVEL 2
+   43. LEVEL 2 COMPLETION
 ===================================================== */
 
 function completeLevelTwo() {
@@ -1584,19 +1455,13 @@ function completeLevelTwo() {
         Math.ceil(game.timeRemaining) *
         LEVEL_TWO.timeBonusPerSecond;
 
-    const precisionBonus =
+    const finalPrecisionBonus =
         Math.round(game.accuracy) *
         LEVEL_TWO.precisionBonus;
 
-    game.score =
-        LEVEL_TWO.stageScore * 3 +
-        timeBonus +
-        precisionBonus;
+    game.score += timeBonus + finalPrecisionBonus;
 
-    if (UI.gameState) {
-        UI.gameState.textContent =
-            "MASTER CONTROL COMPLETE";
-    }
+    setGameState("MASTER CONTROL COMPLETE");
 
     if (UI.mission) {
         UI.mission.textContent =
@@ -1607,13 +1472,17 @@ function completeLevelTwo() {
         UI.nextButton.textContent = "PLAY AGAIN";
     }
 
+    if (UI.pauseButton) {
+        UI.pauseButton.textContent = "PAUSE";
+    }
+
     createParticles(500, 295, 35);
     playSuccessSound();
 
     showResult(
         true,
         "MASTER CONTROL COMPLETE",
-        "Outstanding! You successfully completed all three advanced voltage stages.",
+        "Outstanding! You successfully completed all three advanced voltage stages. You have mastered the potentiometer challenge!",
         game.score
     );
 
@@ -1622,7 +1491,7 @@ function completeLevelTwo() {
 
 
 /* =====================================================
-   46. FAIL LEVEL 2
+   44. LEVEL 2 FAILURE
 ===================================================== */
 
 function failLevelTwo() {
@@ -1632,9 +1501,7 @@ function failLevelTwo() {
     game.running = false;
     game.paused = false;
 
-    if (UI.gameState) {
-        UI.gameState.textContent = "TIME UP";
-    }
+    setGameState("TIME UP", "error");
 
     if (UI.mission) {
         UI.mission.textContent =
@@ -1645,25 +1512,28 @@ function failLevelTwo() {
         UI.nextButton.textContent = "RETRY LEVEL";
     }
 
+    if (UI.pauseButton) {
+        UI.pauseButton.textContent = "PAUSE";
+    }
+
     playFailureSound();
 
     showResult(
         false,
         "MISSION FAILED",
-        `You completed ${game.levelTwoCompletedStages} of 3 stages. Try again!`,
+        `You completed ${game.levelTwoCompletedStages} of 3 stages. Your earned score has been saved for this attempt. Try again!`,
         game.score
     );
 }
 
 
 /* =====================================================
-   47. RESULT OVERLAY
+   45. RESULT OVERLAY
 ===================================================== */
 
 function showResult(success, title, message, score) {
     if (UI.resultIcon) {
-        UI.resultIcon.textContent =
-            success ? "✓" : "!";
+        UI.resultIcon.textContent = success ? "✓" : "!";
     }
 
     if (UI.resultTitle) {
@@ -1682,11 +1552,13 @@ function showResult(success, title, message, score) {
     if (UI.resultOverlay) {
         UI.resultOverlay.classList.remove("hidden");
     }
+
+    if (UI.startOverlay) {
+        UI.startOverlay.classList.add("hidden");
+    }
 }
-
-
 /* =====================================================
-   48. GAME INITIALIZATION
+   46. GAME INITIALIZATION
 ===================================================== */
 
 function initializeGame(selectedLevel = 1) {
@@ -1742,17 +1614,11 @@ function initializeGame(selectedLevel = 1) {
     isDraggingWiper = false;
 
     if (UI.levelOne) {
-        UI.levelOne.classList.toggle(
-            "active",
-            level === 1
-        );
+        UI.levelOne.classList.toggle("active", level === 1);
     }
 
     if (UI.levelTwo) {
-        UI.levelTwo.classList.toggle(
-            "active",
-            level === 2
-        );
+        UI.levelTwo.classList.toggle("active", level === 2);
     }
 
     if (UI.startOverlay) {
@@ -1768,7 +1634,7 @@ function initializeGame(selectedLevel = 1) {
     }
 
     if (UI.startButton) {
-        UI.startButton.textContent = "START GAME";
+        UI.startButton.textContent = "BEGIN MISSION";
     }
 
     if (UI.soundButton) {
@@ -1776,13 +1642,11 @@ function initializeGame(selectedLevel = 1) {
             game.sound ? "SOUND ON" : "SOUND OFF";
     }
 
-    if (UI.gameState) {
-        UI.gameState.textContent = "STANDBY";
-    }
-
     if (UI.connection) {
         UI.connection.textContent = "ONLINE";
     }
+
+    setGameState("STANDBY");
 
     if (UI.mission) {
         UI.mission.textContent = level === 1
@@ -1813,68 +1677,108 @@ function initializeGame(selectedLevel = 1) {
 
 
 /* =====================================================
+   47. START MISSION
+===================================================== */
+
+function startMission() {
+    if (
+        game.running ||
+        game.levelComplete ||
+        game.levelFailed
+    ) {
+        return;
+    }
+
+    game.running = true;
+    game.paused = false;
+
+    if (UI.startOverlay) {
+        UI.startOverlay.classList.add("hidden");
+    }
+
+    if (UI.resultOverlay) {
+        UI.resultOverlay.classList.add("hidden");
+    }
+
+    if (UI.pauseButton) {
+        UI.pauseButton.textContent = "PAUSE";
+    }
+
+    setGameState("RUNNING", "running");
+
+    if (UI.connection) {
+        UI.connection.textContent = "ONLINE";
+    }
+
+    playTone(440, 0.08, "sine", 0.035);
+
+    updateMechanicsHUD();
+}
+
+
+/* =====================================================
+   48. PAUSE / RESUME
+===================================================== */
+
+function togglePause() {
+    if (
+        !game.running ||
+        game.levelComplete ||
+        game.levelFailed
+    ) {
+        return;
+    }
+
+    game.paused = !game.paused;
+
+    isDraggingWiper = false;
+
+    if (UI.pauseButton) {
+        UI.pauseButton.textContent =
+            game.paused ? "RESUME" : "PAUSE";
+    }
+
+    if (game.paused) {
+        setGameState("PAUSED", "paused");
+
+        if (UI.instruction) {
+            UI.instruction.textContent =
+                "Mission paused. Press RESUME when you are ready to continue.";
+        }
+
+        playTone(300, 0.08, "sine", 0.035);
+    } else {
+        setGameState("RUNNING", "running");
+
+        if (UI.instruction) {
+            UI.instruction.textContent =
+                "Mission resumed. Continue adjusting the potentiometer.";
+        }
+
+        playTone(500, 0.08, "sine", 0.035);
+    }
+}
+
+
+/* =====================================================
    49. BUTTON INITIALIZATION
 ===================================================== */
 
 function initializeButtons() {
 
-    // START
+    // START BUTTON
 
     if (UI.startButton) {
-        UI.startButton.addEventListener("click", () => {
-            if (game.levelComplete || game.levelFailed) {
-                return;
-            }
-
-            if (UI.startOverlay) {
-                UI.startOverlay.classList.add("hidden");
-            }
-
-            game.running = true;
-            game.paused = false;
-
-            if (UI.gameState) {
-                UI.gameState.textContent = "RUNNING";
-            }
-
-            playTone(440, 0.08, "sine", 0.035);
-
-            updateMechanicsHUD();
-        });
+        UI.startButton.addEventListener("click", startMission);
     }
 
-    // PAUSE / RESUME
+    // PAUSE BUTTON
 
     if (UI.pauseButton) {
-        UI.pauseButton.addEventListener("click", () => {
-            if (
-                !game.running ||
-                game.levelComplete ||
-                game.levelFailed
-            ) {
-                return;
-            }
-
-            game.paused = !game.paused;
-
-            UI.pauseButton.textContent =
-                game.paused ? "RESUME" : "PAUSE";
-
-            if (UI.gameState) {
-                UI.gameState.textContent =
-                    game.paused ? "PAUSED" : "RUNNING";
-            }
-
-            playTone(
-                game.paused ? 300 : 500,
-                0.08,
-                "sine",
-                0.035
-            );
-        });
+        UI.pauseButton.addEventListener("click", togglePause);
     }
 
-    // RESTART CURRENT LEVEL
+    // RESTART BUTTON
 
     if (UI.restartButton) {
         UI.restartButton.addEventListener("click", () => {
@@ -1882,7 +1786,7 @@ function initializeButtons() {
         });
     }
 
-    // SOUND ON / OFF
+    // SOUND BUTTON
 
     if (UI.soundButton) {
         UI.soundButton.addEventListener("click", () => {
@@ -1897,7 +1801,7 @@ function initializeButtons() {
         });
     }
 
-    // HINT
+    // HINT BUTTON
 
     if (UI.hintButton) {
         UI.hintButton.addEventListener("click", () => {
@@ -1907,9 +1811,7 @@ function initializeButtons() {
                 UI.instruction.textContent =
                     "Level 1: Reach 5.00 V on Motor B and keep it within ±0.25 V for 3 seconds.";
             } else {
-                const stage = LEVEL_TWO.stages[
-                    game.levelTwoStage
-                ];
+                const stage = LEVEL_TWO.stages[game.levelTwoStage];
 
                 UI.instruction.textContent =
                     `Level 2: Stage ${game.levelTwoStage + 1}/3. Reach ${stage.targetVoltage.toFixed(2)} V and hold within ±0.18 V for 2 seconds.`;
@@ -1917,7 +1819,7 @@ function initializeButtons() {
         });
     }
 
-    // LEVEL 1
+    // LEVEL 1 BUTTON
 
     if (UI.levelOne) {
         UI.levelOne.addEventListener("click", () => {
@@ -1925,7 +1827,7 @@ function initializeButtons() {
         });
     }
 
-    // LEVEL 2
+    // LEVEL 2 BUTTON
 
     if (UI.levelTwo) {
         UI.levelTwo.addEventListener("click", () => {
@@ -1933,15 +1835,31 @@ function initializeButtons() {
         });
     }
 
-    // NEXT LEVEL / RETRY
+    // RESULT OVERLAY ACTION
 
     if (UI.nextButton) {
         UI.nextButton.addEventListener("click", () => {
+
+            // Level 1 success -> Level 2
             if (game.level === 1 && game.levelComplete) {
                 initializeGame(2);
-            } else {
-                initializeGame(game.level);
+                return;
             }
+
+            // Level 2 success -> full game replay
+            if (game.level === 2 && game.levelComplete) {
+                initializeGame(1);
+                return;
+            }
+
+            // Failure -> retry current level
+            if (game.levelFailed) {
+                initializeGame(game.level);
+                return;
+            }
+
+            // Safe fallback
+            initializeGame(1);
         });
     }
 }
@@ -2002,10 +1920,7 @@ function startEngine() {
 
     initializeMechanics();
 
-    window.addEventListener(
-        "resize",
-        resizeCanvas
-    );
+    window.addEventListener("resize", resizeCanvas);
 
     requestAnimationFrame(animationLoop);
 }
@@ -2017,4 +1932,4 @@ function startEngine() {
 
 startEngine();
 
-/* ================= END OF COMMIT 08 ================= */
+/* ================= END OF COMMIT 09 ================= */
